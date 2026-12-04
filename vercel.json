@@ -19,6 +19,21 @@
             }
           }
         }
+      },
+      {
+        "name": "slack-bolt-with-next#typecheck",
+        "env": {
+          "SLACK_BOT_TOKEN": {
+            "constant": {
+              "value": "xoxb-placeholder"
+            }
+          },
+          "SLACK_SIGNING_SECRET": {
+            "constant": {
+              "value": "placeholder"
+            }
+          }
+        }
       }
     ]
   }
