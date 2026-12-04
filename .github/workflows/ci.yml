@@ -24,6 +24,12 @@ jobs:
       matrix:
         node-version: [22, 24, 26]
         slack-bolt: ["4", "5"]
+        # Vercel CI runs this combination (Node 24, Bolt 5 from the lockfile)
+        # from the `ci` tags in turbo.json. The rest stay here until Vercel CI
+        # supports toolchain provisioning and matrices.
+        exclude:
+          - node-version: 24
+            slack-bolt: "5"
       fail-fast: false
     env:
       # Turborepo doesn't hash the Node.js version, so without this the matrix
