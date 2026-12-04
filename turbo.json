@@ -6,7 +6,8 @@
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
-      "outputs": ["dist/**"]
+      "outputs": ["dist/**"],
+      "tags": ["ci"]
     },
     "dev": {
       "dependsOn": ["^build"],
@@ -14,7 +15,8 @@
       "persistent": true
     },
     "typecheck": {
-      "dependsOn": ["^build"]
+      "dependsOn": ["^build"],
+      "tags": ["ci"]
     },
     "lint": {
       "dependsOn": ["//#lint:root"],
@@ -22,7 +24,8 @@
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/.oxlintrc.json",
         "$TURBO_ROOT$/.oxfmtrc.json"
-      ]
+      ],
+      "tags": ["ci"]
     },
     "lint:fix": {
       "dependsOn": ["//#lint:fix:root"],
@@ -43,9 +46,12 @@
     "//#lint:fix:root": {
       "cache": false
     },
-    "test": {},
+    "test": {
+      "tags": ["ci"]
+    },
     "attw": {
-      "dependsOn": ["build"]
+      "dependsOn": ["build"],
+      "tags": ["ci"]
     }
   }
 }
