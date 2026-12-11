@@ -11,10 +11,10 @@
     "lint:fix": "oxlint --fix src && oxfmt src"
   },
   "dependencies": {
-    "@slack/bolt": "^5.1.0",
+    "@slack/bolt": "^5.2.0",
     "@upstash/redis": "^1.41.1",
     "@vercel/slack-bolt": "workspace:*",
-    "next": "16.5.0",
+    "next": "16.5.1",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
