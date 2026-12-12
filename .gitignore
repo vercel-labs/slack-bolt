@@ -10,7 +10,6 @@ tsconfig.tsbuildinfo
 
 # Packed tarballs
 vercel-slack-bolt-*.tgz
-vercel-bolt-*.tgz
 
 # Environment
 .env*

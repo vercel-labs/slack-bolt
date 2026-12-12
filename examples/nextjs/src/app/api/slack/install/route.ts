@@ -1,3 +1,1 @@
-import { receiver } from "@/bolt/app";
-
-export const GET = receiver.GET;
+export { GET } from "@/bolt/app";

@@ -9,7 +9,13 @@ import type {
   InstallationQuery,
   InstallationStore,
 } from "@slack/bolt";
-import { redis } from "./redis";
+import { Redis } from "@upstash/redis";
+
+// Only OAuth installations need Redis. A single-workspace app uses its bot token.
+let redis: Redis | undefined;
+function getRedis() {
+  return (redis ??= Redis.fromEnv());
+}
 
 type StoredInstallation = Installation<"v1" | "v2", boolean>;
 
@@ -97,6 +103,7 @@ function userKey(base: string, userId: string): string {
 
 async function upsert(key: string, incoming: StoredInstallation) {
   try {
+    const redis = getRedis();
     const existing = await redis.get<StoredInstallation>(key);
     const merged = existing ? { ...existing, ...incoming } : incoming;
     await redis.set(key, merged);
@@ -128,6 +135,7 @@ export const installationStore: InstallationStore = {
 
   fetchInstallation: async (query: InstallationQuery<boolean>) => {
     try {
+      const redis = getRedis();
       const tk = teamKey(query);
 
       if (query.userId) {
@@ -174,6 +182,7 @@ export const installationStore: InstallationStore = {
 
   deleteInstallation: async (query: InstallationQuery<boolean>) => {
     try {
+      const redis = getRedis();
       const tk = teamKey(query);
 
       if (query.userId) {
