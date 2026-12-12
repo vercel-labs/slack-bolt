@@ -15,7 +15,7 @@ Visit our [template](https://vercel.com/templates/backend/slack-bolt-with-nitro)
 pnpm add @slack/bolt @vercel/slack-bolt
 ```
 
-Use Node.js 22 or later and `@slack/bolt` `^4.7.3` or `^5.0.0`. Install Bolt as a peer alongside this package. Don't skip peer dependencies: Bolt 5's Socket Mode package needs `undici` even if you only use HTTP.
+Use Node.js 22.19.0 or later and `@slack/bolt` `^4.7.3` or `^5.0.0`. Install Bolt as a peer alongside this package. Don't skip peer dependencies: Bolt 5's Socket Mode package needs `undici` even if you only use HTTP.
 
 ## API Reference
 
