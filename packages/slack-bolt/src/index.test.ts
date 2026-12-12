@@ -104,6 +104,28 @@ it("keeps the async error handler alive when a listener fails after ack", async 
   await expectTrackedUntilOpen(recovery);
 });
 
+it("finishes a partial response if the custom error handler throws", async () => {
+  const receiver = new VercelReceiver({
+    async processEventErrorHandler({ response, logger }) {
+      vi.spyOn(logger, "error").mockImplementation(() => {});
+      response.writeHead(503);
+      response.write("unavailable");
+      throw new Error("reporting failed");
+    },
+  });
+  const app = new App({ receiver, authorize });
+  app.error(async (error) => {
+    throw error;
+  });
+  app.command("/hello", async () => {
+    throw new Error("listener failed");
+  });
+
+  const response = await receiver.POST(command());
+  expect(response.status).toBe(503);
+  expect(await response.text()).toBe("unavailable");
+});
+
 it("reports failed initialization to Bolt, then shares a retry across concurrent requests", async () => {
   const failure = new Error("not ready");
   const handled = vi.fn();
@@ -115,6 +137,7 @@ it("reports failed initialization to Bolt, then shares a retry across concurrent
     },
   });
   const app = new App({ receiver, token: "test", deferInitialization: true });
+  expect(app.init).toBe(App.prototype.init);
   const ready = gate();
   const auth = vi
     .spyOn(app.client.auth, "test")

@@ -39,6 +39,12 @@ export class VercelReceiver extends HTTPReceiver {
           .then(() => handler(args))
           .catch((error) => {
             args.logger.error("Slack error handler failed", error);
+            // Bolt's fallback skips any response with headers, even if the
+            // handler failed halfway through writing its body.
+            if (args.response.headersSent) {
+              if (!args.response.writableEnded) args.response.end();
+              return true;
+            }
             return HTTPModuleFunctions.defaultProcessEventErrorHandler(args);
           });
         waitUntil(work);
