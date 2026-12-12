@@ -1,5 +1,11 @@
 # @vercel/slack-bolt
 
+## 1.7.9
+
+### Patch Changes
+
+- ad003ae: Update `@vercel/functions` and refresh package build and test tooling.
+
 ## 1.7.8
 
 ### Patch Changes
