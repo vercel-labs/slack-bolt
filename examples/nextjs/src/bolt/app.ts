@@ -10,6 +10,10 @@ const receiver = new VercelReceiver({
   stateSecret: process.env.SLACK_STATE_SECRET,
   scopes: manifest.oauth_config.scopes.bot,
   installationStore,
+  installerOptions: {
+    installPath: "/api/slack/install",
+    redirectUriPath: "/api/slack/oauth-redirect",
+  },
 });
 
 const app = new App({

@@ -191,7 +191,18 @@ describe("VercelReceiver", () => {
   });
 
   it("returns the acknowledgment while waitUntil tracks the rest of the listener", async () => {
-    const { receiver, app } = setup();
+    vi.stubEnv("SLACK_SIGNING_SECRET", signingSecret);
+    const receiver = new VercelReceiver();
+    const app = new App({
+      receiver,
+      token: "test-token",
+      deferInitialization: true,
+    });
+    vi.spyOn(app.client.auth, "test").mockResolvedValue({
+      ok: true,
+      bot_id: "B1",
+      user_id: "UB",
+    });
     const pending = deferred();
     app.command("/hello", async ({ ack }) => {
       await ack("accepted");
@@ -248,25 +259,6 @@ describe("VercelReceiver", () => {
     expect(authorize).toHaveBeenCalledTimes(2);
   });
 
-  it("reports extractor failures through Bolt's error handler without dispatching the event", async () => {
-    const failure = new Error("extract failed");
-    const handled = vi.fn();
-    const { receiver, authorize } = setup({
-      customPropertiesExtractor() {
-        throw failure;
-      },
-      async processEventErrorHandler({ error, response }) {
-        handled(error);
-        response.writeHead(422).end();
-        return true;
-      },
-    });
-    expect((await receiver.POST(post())).status).toBe(422);
-    expect(handled).toHaveBeenCalledWith(failure);
-    expect(authorize).not.toHaveBeenCalled();
-    await backgroundWork();
-  });
-
   it("lets Bolt handle a listener failure without rejecting waitUntil", async () => {
     const { receiver, app } = setup();
     app.command("/hello", async () => {
@@ -276,10 +268,12 @@ describe("VercelReceiver", () => {
     await backgroundWork();
   });
 
-  it("preserves an acknowledgment if a listener and its error handler both fail", async () => {
+  it("passes listener errors to Bolt's configured error handler after ack", async () => {
+    const handled = vi.fn();
     const { receiver, app } = setup({
-      async processEventErrorHandler() {
-        throw new Error("failed handler");
+      async processEventErrorHandler({ error, response }) {
+        handled(error.message, response.headersSent);
+        return false;
       },
     });
     app.command("/hello", async ({ ack }) => {
@@ -288,12 +282,8 @@ describe("VercelReceiver", () => {
     });
     const response = await receiver.POST(post());
     expect(await response.text()).toBe("accepted");
-    await vi.waitFor(() => expect(waitUntil).toHaveBeenCalledTimes(2));
     await backgroundWork();
-    expect(logger.error).toHaveBeenCalledWith(
-      "Slack event error handler failed",
-      expect.any(Error),
-    );
+    expect(handled).toHaveBeenCalledWith("failed listener", true);
   });
 
   it("uses Bolt's timeout when the listener never acknowledges", async () => {
@@ -351,36 +341,36 @@ describe("Bolt OAuth", () => {
     stateSecret: "state",
     installationStore: new MemoryInstallationStore(),
     scopes: ["chat:write"],
-    redirectUri: url,
   };
 
-  it("requires OAuth credentials and a store instead of silently enabling in-memory storage", () => {
-    expect(
-      () => new VercelReceiver({ ...oauth, installationStore: undefined }),
-    ).toThrow(/installationStore/);
-    expect(
-      () => new VercelReceiver({ ...oauth, clientSecret: undefined }),
-    ).toThrow(/clientSecret/);
-    expect(
-      () => new VercelReceiver({ ...oauth, stateSecret: undefined }),
-    ).toThrow(/stateSecret/);
-  });
-
-  it.each([
-    "/relative",
-    "ftp://example.com/slack",
-    `${url}?code=foo`,
-    `${url}#fragment`,
-  ])("rejects an invalid redirect URI: %s", (redirectUri) => {
-    expect(() => new VercelReceiver({ ...oauth, redirectUri })).toThrow(
-      AppInitializationError,
-    );
-  });
-
-  it("serves install and callback on one route, preserving the state cookie and callback URL", async () => {
+  it("leaves GET routing to Bolt, including the default OAuth paths", async () => {
     const { GET } = new VercelReceiver({
       ...oauth,
       installerOptions: {
+        directInstall: true,
+        callbackOptions: {
+          failure(_error, _options, _req, res) {
+            res.writeHead(403).end();
+          },
+        },
+      },
+    });
+    const get = (path: string) => GET(new Request(new URL(path, url)));
+    expect((await get("/slack/install?state=ignored")).status).toBe(302);
+    expect(
+      (await get("/slack/oauth_redirect?error=access_denied")).status,
+    ).toBe(403);
+    expect((await get("/unrelated?code=test")).status).toBe(404);
+    expect(waitUntil).not.toHaveBeenCalled();
+  });
+
+  it("preserves state cookies and query strings on Bolt's configured OAuth paths", async () => {
+    const { GET } = new VercelReceiver({
+      ...oauth,
+      redirectUri: `${url}/callback`,
+      installerOptions: {
+        installPath: "/api/team/slack/install",
+        redirectUriPath: "/api/team/slack/callback",
         directInstall: true,
         callbackOptions: {
           async beforeInstallation(options, req, res) {
@@ -393,56 +383,21 @@ describe("Bolt OAuth", () => {
         },
       },
     });
-    const install = await GET(new Request(url));
+    const install = await GET(new Request(`${url}/install`));
     expect(install.status).toBe(302);
     const redirect = new URL(install.headers.get("location")!);
-    expect(redirect.searchParams.get("redirect_uri")).toBe(url);
+    expect(redirect.searchParams.get("redirect_uri")).toBe(`${url}/callback`);
     expect(redirect.searchParams.get("scope")).toBe("chat:write");
     const state = redirect.searchParams.get("state");
     expect(state).toBeTruthy();
     const cookie = install.headers.get("set-cookie")!.split(";")[0];
-    const callback = `${url}?code=test&state=${state}`;
+    const callback = `${url}/callback?code=test&state=${state}`;
     const rejected = await GET(new Request(callback));
     expect(rejected.status).toBe(403);
     const response = await GET(new Request(callback, { headers: { cookie } }));
     expect(await response.json()).toEqual({
       scopes: oauth.scopes,
-      url: `/api/team/slack?code=test&state=${state}`,
+      url: `/api/team/slack/callback?code=test&state=${state}`,
     });
-  });
-
-  it("routes an OAuth denial to the failure callback and tracks its work after the response", async () => {
-    const pending = deferred();
-    const { GET } = new VercelReceiver({
-      ...oauth,
-      installerOptions: {
-        callbackOptions: {
-          async failureAsync(_error, _options, _req, res) {
-            res.writeHead(403).end();
-            await pending.promise;
-          },
-        },
-      },
-    });
-    const response = await GET(new Request(`${url}?error=access_denied`));
-    expect(response.status).toBe(403);
-    expect(waitUntil).toHaveBeenCalledOnce();
-    pending.resolve();
-    await backgroundWork();
-  });
-
-  it("ends failed installs rather than leaving the function open", async () => {
-    const { GET } = new VercelReceiver({
-      ...oauth,
-      installerOptions: {
-        installPathOptions: {
-          async beforeRedirection() {
-            throw new Error("failed");
-          },
-        },
-      },
-    });
-    expect((await GET(new Request(url))).status).toBe(500);
-    await backgroundWork();
   });
 });

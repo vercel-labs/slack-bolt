@@ -23,10 +23,10 @@ Use Node.js 22 or later and `@slack/bolt` `^4.7.3` or `^5.0.0`. Install Bolt as 
 
 `VercelReceiver` extends Bolt's `HTTPReceiver`. Your framework serves the route; Bolt verifies Slack's signature, parses the body and sends the acknowledgment. After `ack()`, Vercel's `waitUntil` keeps the function running until your listeners finish, up to the function's duration limit.
 
-For a single workspace, set `SLACK_SIGNING_SECRET` and `SLACK_BOT_TOKEN` and export `POST` from a Node.js route:
+For a single workspace, set `SLACK_SIGNING_SECRET` and `SLACK_BOT_TOKEN`. No receiver options, server or `vercel.json` are needed:
 
 ```typescript
-// app/api/slack/route.ts
+// api/slack.ts
 import { App } from "@slack/bolt";
 import { VercelReceiver } from "@vercel/slack-bolt";
 
@@ -42,8 +42,10 @@ app.command("/hello", async ({ ack, respond }) => {
   await respond("Hello!");
 });
 
-export const { POST } = receiver;
+export default { fetch: receiver.fetch };
 ```
+
+For a Next.js App Router route (`app/api/slack/route.ts`), replace the default export with `export const { POST } = receiver`.
 
 Point your Slack event, interaction and command URLs at this route. The path is up to you. In any framework with Web `Request` and `Response` support, you can instead call `receiver.fetch(request)`. Pass the original unread request so Bolt can verify the raw body. Don't call `app.start()` or `receiver.start()`; those start a separate HTTP server.
 
@@ -55,13 +57,14 @@ With `deferInitialization: true`, the receiver calls `app.init()` lazily on the 
 
 - `signingSecret` defaults to `process.env.SLACK_SIGNING_SECRET`. Signature verification is on by default.
 - Bolt handles `logger`, `logLevel`, `customPropertiesExtractor`, `processEventErrorHandler`, `unhandledRequestHandler` and `unhandledRequestTimeoutMillis` directly. `processBeforeResponse: true` waits for listeners to finish before responding instead of sending the acknowledgment immediately.
-- Routes and ports belong to your framework. `endpoints`, `port`, `customRoutes`, `dispatchErrorHandler` and the installer's `installPath`, `redirectUriPath` and `port` aren't receiver options here.
+- Your framework chooses the event route, so `endpoints`, `port`, `customRoutes` and `dispatchErrorHandler` are omitted. Bolt handles OAuth routing by pathname.
 
 ### OAuth (multi-tenant apps)
 
-For multiple workspaces, use Bolt's installer instead of a fixed bot token. Pass credentials explicitly and supply a persistent [installation store](https://docs.slack.dev/tools/bolt-js/concepts/authenticating-oauth/). Vercel instances don't share in-memory installations.
+Use [Bolt's OAuth installer](https://docs.slack.dev/tools/bolt-js/concepts/authenticating-oauth/) instead of a fixed bot token. Provide a persistent installation store because Vercel instances don't share memory.
 
 ```typescript
+// lib/slack.ts
 import { App } from "@slack/bolt";
 import { VercelReceiver } from "@vercel/slack-bolt";
 import { installationStore } from "./installation-store";
@@ -72,23 +75,26 @@ const receiver = new VercelReceiver({
   stateSecret: process.env.SLACK_STATE_SECRET,
   installationStore,
   scopes: ["chat:write", "commands"],
-  redirectUri: "https://example.com/api/slack",
+  installerOptions: {
+    installPath: "/api/slack/install",
+    redirectUriPath: "/api/slack/oauth-redirect",
+  },
 });
 const app = new App({ receiver });
 // Register listeners on app here.
 export const { GET, POST } = receiver;
 ```
 
-Register the same redirect URL in Slack. Use an absolute HTTP(S) URL without a query string or fragment. Opening the route in a browser starts installation. A `GET` with `code`, `error` or `state` goes to the OAuth callback. You can also export `receiver.GET` at two separate paths to keep existing install and callback URLs. Without OAuth, `GET` returns `404`.
+Export `GET` from both the install and callback routes, and `POST` from the events route. Register the callback URL in Slack. If you pass `redirectUri`, its path must match `installerOptions.redirectUriPath`. Bolt's default paths are `/slack/install` and `/slack/oauth_redirect`. Unmatched requests return `404`.
 
-Use a random `stateSecret` shared across instances or supply `installerOptions.stateStore`. Bolt's installer handles state cookies, redirects, token exchange and storage. Use `installerOptions` for custom install and callback hooks or `directInstall: true`.
+`waitUntil` tracks event processing, not the installer. Finish any required work in your OAuth hooks before ending the response.
 
 ### Migrating from v1
 
 | v1 | v2 |
 | --- | --- |
 | `createHandler(app, receiver)` or `receiver.toHandler()` | `receiver.POST` or `receiver.fetch` |
-| `receiver.handleInstall` and `receiver.handleCallback` | `receiver.GET` |
+| `receiver.handleInstall` and `receiver.handleCallback` | Export `receiver.GET` at Bolt's two configured OAuth paths. |
 | Automatic OAuth environment variables | Pass `clientId`, `clientSecret`, `stateSecret` and `installationStore` explicitly. |
 | `ackTimeoutMs` | `unhandledRequestTimeoutMillis`. Bolt's default timeout response is `404`, not `408`. |
 | `customPropertiesExtractor(request, body)` | Receives Bolt's buffered Node request, including `request.rawBody`. |
