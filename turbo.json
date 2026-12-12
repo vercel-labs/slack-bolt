@@ -2,7 +2,6 @@
   "$schema": "https://turborepo.dev/schema.v2.json",
   "ui": "tui",
   "globalEnv": ["CI_NODE_VERSION"],
-  "globalPassThroughEnv": ["SLACK_*", "VERCEL_*"],
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
@@ -39,7 +38,6 @@
         ".changeset/*.json",
         ".vscode/*.json",
         "packages/*/*.{json,mjs}",
-        "packages/*/bin/*.js",
         "examples/*/*.{json,ts,mjs}"
       ]
     },
