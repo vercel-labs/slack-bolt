@@ -1,3 +1,3 @@
 import { receiver } from "@/bolt/app";
 
-export const GET = receiver.handleCallback;
+export const GET = receiver.GET;

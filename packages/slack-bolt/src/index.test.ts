@@ -1,1640 +1,448 @@
-import { type App, ReceiverMultipleAckError } from "@slack/bolt";
-import { LogLevel } from "@slack/logger";
+import { createHmac } from "node:crypto";
+import { once } from "node:events";
+import { createServer } from "node:http";
+import {
+  App,
+  AppInitializationError,
+  HTTPReceiver,
+  MemoryInstallationStore,
+} from "@slack/bolt";
 import { waitUntil } from "@vercel/functions";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createHandler, VercelReceiver } from "./index";
+import { toNodeHandler } from "srvx/node";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { VercelReceiver, type VercelReceiverOptions } from "./index";
 
-vi.mock("@slack/logger", () => ({
-  // A regular function, not an arrow, so the mock can be called with `new`.
-  ConsoleLogger: vi.fn(function () {
-    return {
-      debug: vi.fn(),
-      info: vi.fn(),
-      warn: vi.fn(),
-      error: vi.fn(),
-      setLevel: vi.fn(),
-      getLevel: vi.fn(),
-    };
-  }),
-  LogLevel: {
-    ERROR: 0,
-    WARN: 1,
-    INFO: 2,
-    DEBUG: 3,
-  },
-}));
+vi.mock("@vercel/functions", () => ({ waitUntil: vi.fn() }));
 
-vi.mock("@vercel/functions", () => ({
-  waitUntil: vi.fn(),
-}));
+const signingSecret = "test-secret";
+const url = "https://example.com/api/team/slack";
+const command = "command=%2Fhello&team_id=T1&user_id=U1&text=hello+world";
+const challenge = JSON.stringify({
+  type: "url_verification",
+  challenge: "hello",
+});
+const logger = {
+  debug: vi.fn(),
+  info: vi.fn(),
+  warn: vi.fn(),
+  error: vi.fn(),
+  setLevel: vi.fn(),
+  getLevel: vi.fn(),
+  setName: vi.fn(),
+};
+
+function post(body = command) {
+  const timestamp = String(Math.floor(Date.now() / 1000));
+  const signature = createHmac("sha256", signingSecret)
+    .update(`v0:${timestamp}:${body}`)
+    .digest("hex");
+  return new Request(`${url}?team=T1`, {
+    method: "POST",
+    body,
+    headers: {
+      "content-type": body.startsWith("{")
+        ? "application/json"
+        : "application/x-www-form-urlencoded",
+      "x-slack-request-timestamp": timestamp,
+      "x-slack-signature": `v0=${signature}`,
+    },
+  });
+}
+
+function setup(
+  options: VercelReceiverOptions = {},
+  deferInitialization = false,
+) {
+  const receiver = new VercelReceiver({ signingSecret, logger, ...options });
+  const authorize = vi.fn(async () => ({
+    botToken: "test-token",
+    botId: "B1",
+    botUserId: "UB",
+  }));
+  const app = new App({ receiver, authorize, logger, deferInitialization });
+  return { receiver, app, authorize };
+}
+
+function deferred() {
+  let resolve!: () => void;
+  const promise = new Promise<void>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
+
+function backgroundWork() {
+  return Promise.all(vi.mocked(waitUntil).mock.calls.map(([work]) => work));
+}
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.clearAllMocks();
+});
 
 describe("VercelReceiver", () => {
-  describe("constructor", () => {
-    let originalSigningSecret: string | undefined;
-    let originalClientId: string | undefined;
-    let originalClientSecret: string | undefined;
-    let originalStateSecret: string | undefined;
-
-    beforeEach(() => {
-      originalSigningSecret = process.env.SLACK_SIGNING_SECRET;
-      originalClientId = process.env.SLACK_CLIENT_ID;
-      originalClientSecret = process.env.SLACK_CLIENT_SECRET;
-      originalStateSecret = process.env.SLACK_STATE_SECRET;
-    });
-
-    afterEach(() => {
-      for (const [key, val] of Object.entries({
-        SLACK_SIGNING_SECRET: originalSigningSecret,
-        SLACK_CLIENT_ID: originalClientId,
-        SLACK_CLIENT_SECRET: originalClientSecret,
-        SLACK_STATE_SECRET: originalStateSecret,
-      })) {
-        if (val !== undefined) {
-          process.env[key] = val;
-        } else {
-          delete process.env[key];
-        }
-      }
-    });
-
-    it("should assign signingSecret from options", () => {
-      const receiver = new VercelReceiver({ signingSecret: "test-secret" });
-
-      expect(receiver).toHaveProperty("signingSecret", "test-secret");
-    });
-
-    it("should assign signingSecret from environment variable when not provided", () => {
-      process.env.SLACK_SIGNING_SECRET = "env-secret";
-
-      const receiver = new VercelReceiver();
-
-      expect(receiver).toHaveProperty("signingSecret", "env-secret");
-    });
-
-    it("should assign signatureVerification to true by default", () => {
-      const receiver = new VercelReceiver({ signingSecret: "test-secret" });
-
-      expect(receiver).toHaveProperty("signatureVerification", true);
-    });
-
-    it("should assign signatureVerification from options when provided", () => {
-      const receiver = new VercelReceiver({
-        signingSecret: "test-secret",
-        signatureVerification: false,
-      });
-
-      expect(receiver).toHaveProperty("signatureVerification", false);
-    });
-
-    it("should assign ackTimeoutMs to default value of 3001", () => {
-      const receiver = new VercelReceiver({ signingSecret: "test-secret" });
-
-      expect(receiver).toHaveProperty("ackTimeoutMs", 3001);
-    });
-
-    it("should assign ackTimeoutMs from options when provided", () => {
-      const receiver = new VercelReceiver({
-        signingSecret: "test-secret",
-        ackTimeoutMs: 5000,
-      });
-
-      expect(receiver).toHaveProperty("ackTimeoutMs", 5000);
-    });
-
-    it("should assign customPropertiesExtractor from options when provided", () => {
-      const extractor = () => ({ custom: "property" });
-      const receiver = new VercelReceiver({
-        signingSecret: "test-secret",
-        customPropertiesExtractor: extractor,
-      });
-
-      expect(receiver).toHaveProperty("customPropertiesExtractor", extractor);
-    });
-
-    it("should assign customPropertiesExtractor to undefined when not provided", () => {
-      const receiver = new VercelReceiver({ signingSecret: "test-secret" });
-
-      expect(receiver).toHaveProperty("customPropertiesExtractor", undefined);
-    });
-
-    it("should throw error when signingSecret is not provided", () => {
-      expect(() => new VercelReceiver()).toThrow(
-        "SLACK_SIGNING_SECRET is required for VercelReceiver",
-      );
-    });
-
-    it("should create installer when clientId, clientSecret, and stateSecret are all provided", () => {
-      const receiver = new VercelReceiver({
-        signingSecret: "test-secret",
-        clientId: "cid",
-        clientSecret: "csec",
-        stateSecret: "ssec",
-        scopes: ["chat:write"],
-        installationStore: {
-          storeInstallation: async () => {},
-          fetchInstallation: async () => ({}) as never,
-        },
-      });
-
-      expect(receiver.installer).toBeDefined();
-    });
-
-    it("should create installer using process.env defaults for OAuth credentials", () => {
-      process.env.SLACK_CLIENT_ID = "env-cid";
-      process.env.SLACK_CLIENT_SECRET = "env-csec";
-      process.env.SLACK_STATE_SECRET = "env-ssec";
-
-      const receiver = new VercelReceiver({
-        signingSecret: "test-secret",
-        scopes: ["chat:write"],
-        installationStore: {
-          storeInstallation: async () => {},
-          fetchInstallation: async () => ({}) as never,
-        },
-      });
-
-      expect(receiver.installer).toBeDefined();
-    });
-
-    it("should not create installer when clientId is missing", () => {
-      const receiver = new VercelReceiver({
-        signingSecret: "test-secret",
-        clientSecret: "csec",
-        stateSecret: "ssec",
-      });
-
-      expect(receiver.installer).toBeUndefined();
-    });
-
-    it("should not create installer when clientSecret is missing", () => {
-      const receiver = new VercelReceiver({
-        signingSecret: "test-secret",
-        clientId: "cid",
-        stateSecret: "ssec",
-      });
-
-      expect(receiver.installer).toBeUndefined();
-    });
-
-    it("should not create installer when stateSecret is missing and no stateStore or stateVerification override", () => {
-      const receiver = new VercelReceiver({
-        signingSecret: "test-secret",
-        clientId: "cid",
-        clientSecret: "csec",
-      });
-
-      expect(receiver.installer).toBeUndefined();
-    });
-
-    it("should create installer when stateVerification is false even without stateSecret", () => {
-      const receiver = new VercelReceiver({
-        signingSecret: "test-secret",
-        clientId: "cid",
-        clientSecret: "csec",
-        scopes: ["chat:write"],
-        installationStore: {
-          storeInstallation: async () => {},
-          fetchInstallation: async () => ({}) as never,
-        },
-        installerOptions: { stateVerification: false },
-      });
-
-      expect(receiver.installer).toBeDefined();
-    });
-
-    it("handleInstall should throw when OAuth is not configured", async () => {
-      const receiver = new VercelReceiver({ signingSecret: "test-secret" });
-
-      await expect(
-        receiver.handleInstall(new Request("https://example.com/install")),
-      ).rejects.toThrow("OAuth is not configured");
-    });
-
-    it("handleCallback should throw when OAuth is not configured", async () => {
-      const receiver = new VercelReceiver({ signingSecret: "test-secret" });
-
-      await expect(
-        receiver.handleCallback(
-          new Request("https://example.com/oauth_redirect?code=abc"),
-        ),
-      ).rejects.toThrow("OAuth is not configured");
-    });
-
-    it("should accept scopes as a static array", () => {
-      const receiver = new VercelReceiver({
-        signingSecret: "test-secret",
-        clientId: "cid",
-        clientSecret: "csec",
-        stateSecret: "ssec",
-        scopes: ["chat:write", "channels:read"],
-        installationStore: {
-          storeInstallation: async () => {},
-          fetchInstallation: async () => ({}) as never,
-        },
-      });
-
-      expect(receiver.installer).toBeDefined();
-      expect(receiver).toHaveProperty("installUrlOptions");
-      // oxlint-disable-next-line typescript/no-explicit-any -- accessing private property for test
-      expect((receiver as any).installUrlOptions?.scopes).toEqual([
-        "chat:write",
-        "channels:read",
-      ]);
-    });
-
-    it("should accept scopes as a resolver function", () => {
-      const scopesResolver = vi.fn().mockResolvedValue(["chat:write"]);
-      const receiver = new VercelReceiver({
-        signingSecret: "test-secret",
-        clientId: "cid",
-        clientSecret: "csec",
-        stateSecret: "ssec",
-        scopes: scopesResolver,
-        installationStore: {
-          storeInstallation: async () => {},
-          fetchInstallation: async () => ({}) as never,
-        },
-      });
-
-      expect(receiver.installer).toBeDefined();
-      // oxlint-disable-next-line typescript/no-explicit-any -- accessing private property for test
-      expect((receiver as any).scopesResolver).toBe(scopesResolver);
-      // When using a resolver, installUrlOptions.scopes starts empty
-      // oxlint-disable-next-line typescript/no-explicit-any -- accessing private property for test
-      expect((receiver as any).installUrlOptions?.scopes).toEqual([]);
-    });
-
-    it("should call scopes resolver with request during handleInstall", async () => {
-      const scopesResolver = vi
-        .fn()
-        .mockResolvedValue(["chat:write", "users:read"]);
-      const receiver = new VercelReceiver({
-        signingSecret: "test-secret",
-        clientId: "cid",
-        clientSecret: "csec",
-        stateSecret: "ssec",
-        scopes: scopesResolver,
-        installationStore: {
-          storeInstallation: async () => {},
-          fetchInstallation: async () => ({}) as never,
-        },
-      });
-
-      // Mock the installer's handleInstallPath to capture the options passed
-      // oxlint-disable-next-line typescript/no-explicit-any -- accessing private property for test
-      let capturedInstallUrlOptions: any;
-      vi.spyOn(receiver.installer!, "handleInstallPath").mockImplementation(
-        async (_req, res, _pathOpts, urlOpts) => {
-          capturedInstallUrlOptions = urlOpts;
-          res.writeHead(302, { Location: "https://slack.com/oauth" });
-          res.end();
-        },
-      );
-
-      const request = new Request("https://example.com/install?team=T123");
-      await receiver.handleInstall(request);
-
-      expect(scopesResolver).toHaveBeenCalledTimes(1);
-      expect(scopesResolver).toHaveBeenCalledWith(expect.any(Request));
-      expect(capturedInstallUrlOptions?.scopes).toEqual([
-        "chat:write",
-        "users:read",
-      ]);
-    });
-
-    it("should use static scopes array without calling resolver", async () => {
-      const receiver = new VercelReceiver({
-        signingSecret: "test-secret",
-        clientId: "cid",
-        clientSecret: "csec",
-        stateSecret: "ssec",
-        scopes: ["chat:write"],
-        installationStore: {
-          storeInstallation: async () => {},
-          fetchInstallation: async () => ({}) as never,
-        },
-      });
-
-      // oxlint-disable-next-line typescript/no-explicit-any -- accessing private property for test
-      let capturedInstallUrlOptions: any;
-      vi.spyOn(receiver.installer!, "handleInstallPath").mockImplementation(
-        async (_req, res, _pathOpts, urlOpts) => {
-          capturedInstallUrlOptions = urlOpts;
-          res.writeHead(302, { Location: "https://slack.com/oauth" });
-          res.end();
-        },
-      );
-
-      const request = new Request("https://example.com/install");
-      await receiver.handleInstall(request);
-
-      // oxlint-disable-next-line typescript/no-explicit-any -- accessing private property for test
-      expect((receiver as any).scopesResolver).toBeUndefined();
-      expect(capturedInstallUrlOptions?.scopes).toEqual(["chat:write"]);
-    });
+  it("uses Bolt's HTTPReceiver and the signing secret from the environment", async () => {
+    vi.stubEnv("SLACK_SIGNING_SECRET", signingSecret);
+    const receiver = new VercelReceiver();
+    expect(receiver).toBeInstanceOf(HTTPReceiver);
+    const { fetch } = receiver;
+    const response = await fetch(post(challenge));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ challenge: "hello" });
+    expect(waitUntil).not.toHaveBeenCalled();
   });
 
-  describe("getLogger", () => {
-    it("should return the logger instance", () => {
-      const receiver = new VercelReceiver({ signingSecret: "test-secret" });
-
-      const logger = receiver.getLogger();
-
-      expect(logger).toBeDefined();
-      expect(logger).toHaveProperty("debug");
-      expect(logger).toHaveProperty("info");
-      expect(logger).toHaveProperty("warn");
-      expect(logger).toHaveProperty("error");
-      expect(logger).toHaveProperty("setLevel");
-      expect(logger).toHaveProperty("getLevel");
-    });
-
-    it("should return the same logger instance on multiple calls", () => {
-      const receiver = new VercelReceiver({ signingSecret: "test-secret" });
-
-      const logger1 = receiver.getLogger();
-      const logger2 = receiver.getLogger();
-
-      expect(logger1).toBe(logger2);
-    });
-
-    it("should return a scoped logger with correct prefix", () => {
-      const mockLogger = {
-        debug: vi.fn(),
-        info: vi.fn(),
-        warn: vi.fn(),
-        error: vi.fn(),
-        setLevel: vi.fn(),
-        getLevel: vi.fn(),
-        setName: vi.fn(),
-      };
-
-      const receiver = new VercelReceiver({
-        signingSecret: "test-secret",
-        logger: mockLogger,
-      });
-
-      const logger = receiver.getLogger();
-      logger.info("test message");
-
-      // The scoped logger should call the original logger with the prefix
-      expect(mockLogger.info).toHaveBeenCalledWith(
-        "[@vercel/slack-bolt]",
-        "test message",
-      );
-    });
+  it("requires a signing secret by default", () => {
+    vi.stubEnv("SLACK_SIGNING_SECRET", undefined);
+    expect(() => new VercelReceiver()).toThrow(AppInitializationError);
+    expect(
+      () => new VercelReceiver({ signatureVerification: false }),
+    ).not.toThrow();
   });
 
-  describe("init", () => {
-    it("should assign the app instance to this.app", () => {
-      const receiver = new VercelReceiver({ signingSecret: "test-secret" });
-      const mockApp = { processEvent: vi.fn() } as unknown as App;
-
-      receiver.init(mockApp);
-
-      expect(receiver).toHaveProperty("app", mockApp);
-    });
-
-    it("should log debug message when log level is debug", () => {
-      const mockLogger = {
-        debug: vi.fn(),
-        info: vi.fn(),
-        warn: vi.fn(),
-        error: vi.fn(),
-        setLevel: vi.fn(),
-        getLevel: vi.fn(),
-        setName: vi.fn(),
-      };
-
-      const receiver = new VercelReceiver({
-        signingSecret: "test-secret",
-        logger: mockLogger,
-        logLevel: LogLevel.DEBUG,
-      });
-
-      const mockApp = { processEvent: vi.fn() } as unknown as App;
-
-      receiver.init(mockApp);
-
-      expect(mockLogger.debug).toHaveBeenCalledWith(
-        "[@vercel/slack-bolt]",
-        "App initialized in VercelReceiver",
-      );
-    });
-
-    it("should not throw error when called multiple times", () => {
-      const receiver = new VercelReceiver({ signingSecret: "test-secret" });
-      const mockApp1 = { processEvent: vi.fn() } as unknown as App;
-      const mockApp2 = { processEvent: vi.fn() } as unknown as App;
-
-      expect(() => {
-        receiver.init(mockApp1);
-        receiver.init(mockApp2);
-      }).not.toThrow();
-
-      // Should have the latest app instance
-      expect(receiver).toHaveProperty("app", mockApp2);
-    });
+  it("lets Bolt reject invalid signatures and malformed JSON before initializing the app", async () => {
+    const { receiver, app } = setup({}, true);
+    const init = vi.spyOn(app, "init");
+    const unsigned = post();
+    unsigned.headers.delete("x-slack-signature");
+    expect((await receiver.POST(unsigned)).status).toBe(401);
+    expect((await receiver.POST(post("{"))).status).toBe(400);
+    expect((await receiver.POST(post(challenge))).status).toBe(200);
+    expect(init).not.toHaveBeenCalled();
   });
 
-  describe("start", () => {
-    it("should return a VercelHandler function", async () => {
-      const receiver = new VercelReceiver({ signingSecret: "test-secret" });
-
-      const handler = await receiver.start();
-
-      expect(handler).toBeDefined();
-      expect(typeof handler).toBe("function");
-      expect(handler.length).toBe(1); // Should accept one parameter (Request)
-    });
-
-    it("should log debug message when log level is debug", async () => {
-      const mockLogger = {
-        debug: vi.fn(),
-        info: vi.fn(),
-        warn: vi.fn(),
-        error: vi.fn(),
-        setLevel: vi.fn(),
-        getLevel: vi.fn(),
-        setName: vi.fn(),
-      };
-
-      const receiver = new VercelReceiver({
-        signingSecret: "test-secret",
-        logger: mockLogger,
-        logLevel: LogLevel.DEBUG,
-      });
-
-      await receiver.start();
-
-      expect(mockLogger.debug).toHaveBeenCalledWith(
-        "[@vercel/slack-bolt]",
-        "VercelReceiver started",
-      );
-    });
-
-    it("should return the same handler as toHandler", async () => {
-      const receiver = new VercelReceiver({ signingSecret: "test-secret" });
-
-      const startHandler = await receiver.start();
-      const toHandler = receiver.toHandler();
-
-      // Both should be functions with the same signature
-      expect(typeof startHandler).toBe("function");
-      expect(typeof toHandler).toBe("function");
-      expect(startHandler.length).toBe(toHandler.length);
-    });
-
-    it("should return a handler that can be called multiple times", async () => {
-      const receiver = new VercelReceiver({ signingSecret: "test-secret" });
-
-      const handler1 = await receiver.start();
-      const handler2 = await receiver.start();
-
-      expect(handler1).toBeDefined();
-      expect(handler2).toBeDefined();
-      expect(typeof handler1).toBe("function");
-      expect(typeof handler2).toBe("function");
-    });
+  it("handles SSL checks without invoking listeners", async () => {
+    const { receiver, authorize } = setup();
+    const req = post("ssl_check=1");
+    req.headers.delete("x-slack-signature");
+    expect((await receiver.POST(req)).status).toBe(200);
+    expect(authorize).not.toHaveBeenCalled();
   });
 
-  describe("stop", () => {
-    it("should return a void promise", async () => {
-      const receiver = new VercelReceiver({ signingSecret: "test-secret" });
-
-      const result = await receiver.stop();
-
-      expect(result).toBeUndefined();
-    });
-
-    it("should log debug message when log level is debug", async () => {
-      const mockLogger = {
-        debug: vi.fn(),
-        info: vi.fn(),
-        warn: vi.fn(),
-        error: vi.fn(),
-        setLevel: vi.fn(),
-        getLevel: vi.fn(),
-        setName: vi.fn(),
-      };
-
-      const receiver = new VercelReceiver({
-        signingSecret: "test-secret",
-        logger: mockLogger,
-        logLevel: LogLevel.DEBUG,
-      });
-
-      await receiver.stop();
-
-      expect(mockLogger.debug).toHaveBeenCalledWith(
-        "[@vercel/slack-bolt]",
-        "VercelReceiver stopped",
-      );
-    });
+  it("returns 404 for unsupported methods and GET without OAuth", async () => {
+    const { receiver } = setup();
+    expect((await receiver.GET(new Request(url))).status).toBe(404);
+    expect(
+      (await receiver.fetch(new Request(url, { method: "PUT" }))).status,
+    ).toBe(404);
   });
 
-  describe("toHandler", () => {
-    describe("Signature Verification", () => {
-      it("should call verifyRequest when it defaults to true", async () => {
-        const receiver = new VercelReceiver({ signingSecret: "test-secret" });
-        // oxlint-disable-next-line typescript/no-explicit-any -- we're mocking the verifyRequest method
-        const verifyRequestSpy = vi.spyOn(receiver as any, "verifyRequest");
+  it("rejects consumed and locked request bodies", async () => {
+    const { receiver } = setup();
+    const req = post();
+    const reader = req.body!.getReader();
+    await expect(receiver.fetch(req)).rejects.toThrow(/unread/);
+    reader.releaseLock();
+    await req.text();
+    await expect(receiver.fetch(req)).rejects.toThrow(/unread/);
+  });
 
-        const handler = receiver.toHandler();
-        const request = new Request("http://localhost", {
-          method: "POST",
-          body: JSON.stringify({ type: "event" }),
-          headers: {
-            "content-type": "application/json",
-            "x-slack-signature": "v0=test-signature",
-            "x-slack-request-timestamp": "1234567890",
-          },
-        });
-
-        try {
-          await handler(request);
-        } catch (_error) {
-          // Ignore verification errors for this test
-        }
-
-        expect(verifyRequestSpy).toHaveBeenCalled();
-      });
-
-      it("should call verifyRequest when explicitly set to true", async () => {
-        const receiver = new VercelReceiver({
-          signingSecret: "test-secret",
-          signatureVerification: true,
-        });
-        // oxlint-disable-next-line typescript/no-explicit-any -- we're mocking the verifyRequest method
-        const verifyRequestSpy = vi.spyOn(receiver as any, "verifyRequest");
-
-        const handler = receiver.toHandler();
-        const request = new Request("http://localhost", {
-          method: "POST",
-          body: JSON.stringify({ type: "event" }),
-          headers: {
-            "content-type": "application/json",
-            "x-slack-signature": "v0=test-signature",
-            "x-slack-request-timestamp": "1234567890",
-          },
-        });
-
-        try {
-          await handler(request);
-        } catch (_error) {
-          // Ignore verification errors for this test
-        }
-
-        expect(verifyRequestSpy).toHaveBeenCalled();
-      });
-
-      it("should not call verifyRequest when set to false", async () => {
-        const receiver = new VercelReceiver({
-          signingSecret: "test-secret",
-          signatureVerification: false,
-        });
-        // oxlint-disable-next-line typescript/no-explicit-any -- we're mocking the verifyRequest method
-        const verifyRequestSpy = vi.spyOn(receiver as any, "verifyRequest");
-
-        const handler = receiver.toHandler();
-        const request = new Request("http://localhost", {
-          method: "POST",
-          body: JSON.stringify({ type: "event" }),
-          headers: {
-            "content-type": "application/json",
-          },
-        });
-
-        await handler(request);
-
-        expect(verifyRequestSpy).not.toHaveBeenCalled();
-      });
+  it("preserves the original path, body and retry headers for Bolt hooks", async () => {
+    const {
+      receiver: { POST },
+      app,
+    } = setup({
+      customPropertiesExtractor: (req) => ({
+        path: req.url,
+        raw: req.rawBody.toString(),
+      }),
     });
+    const received = vi.fn();
+    app.command("/hello", async ({ ack, context, command }) => {
+      received(context);
+      await ack({ text: command.text });
+    });
+    const req = post();
+    req.headers.set("x-slack-retry-num", "2");
+    req.headers.set("x-slack-retry-reason", "http_timeout");
+    const response = await POST(req);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ text: "hello world" });
+    expect(received).toHaveBeenCalledWith(
+      expect.objectContaining({
+        path: "/api/team/slack?team=T1",
+        raw: command,
+        retryNum: 2,
+        retryReason: "http_timeout",
+      }),
+    );
+  });
 
-    it("should call parseRequestBody with request and raw body", async () => {
-      const receiver = new VercelReceiver({
-        signingSecret: "test-secret",
-        signatureVerification: false,
-      });
-      // oxlint-disable-next-line typescript/no-explicit-any -- we're mocking the parseRequestBody method
-      const parseRequestBodySpy = vi.spyOn(receiver as any, "parseRequestBody");
+  it("handles a form-encoded interaction", async () => {
+    const { receiver, app } = setup();
+    const payload = {
+      type: "shortcut",
+      callback_id: "sample",
+      user: { id: "U1" },
+      team: { id: "T1" },
+    };
+    const handled = vi.fn();
+    app.shortcut("sample", async ({ ack, body }) => {
+      handled(body);
+      await ack();
+    });
+    const response = await receiver.POST(
+      post(
+        new URLSearchParams({ payload: JSON.stringify(payload) }).toString(),
+      ),
+    );
+    expect(response.status).toBe(200);
+    expect(handled).toHaveBeenCalledWith(payload);
+  });
 
-      const handler = receiver.toHandler();
-      const testBody = JSON.stringify({ type: "event" });
-      const request = new Request("http://localhost", {
+  it("returns the acknowledgment while waitUntil tracks the rest of the listener", async () => {
+    const { receiver, app } = setup();
+    const pending = deferred();
+    app.command("/hello", async ({ ack }) => {
+      await ack("accepted");
+      await pending.promise;
+    });
+    const response = await receiver.fetch(post());
+    expect(await response.text()).toBe("accepted");
+    expect(waitUntil).toHaveBeenCalledTimes(1);
+    const done = vi.fn();
+    const work = backgroundWork().then(done);
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(done).not.toHaveBeenCalled();
+    pending.resolve();
+    await work;
+    expect(done).toHaveBeenCalledOnce();
+  });
+
+  it("respects processBeforeResponse", async () => {
+    const { receiver, app } = setup({ processBeforeResponse: true });
+    const order: string[] = [];
+    app.command("/hello", async ({ ack }) => {
+      await ack("accepted");
+      await new Promise((resolve) => setImmediate(resolve));
+      order.push("listener");
+    });
+    const response = await receiver.POST(post());
+    order.push("response");
+    expect(await response.text()).toBe("accepted");
+    expect(order).toEqual(["listener", "response"]);
+  });
+
+  it("shares deferred initialization across concurrent events and retries after failure", async () => {
+    const { receiver, app, authorize } = setup({}, true);
+    app.command("/hello", async ({ ack }) => {
+      await ack();
+    });
+    const init = vi
+      .spyOn(app, "init")
+      .mockRejectedValueOnce(new Error("not ready"));
+    expect((await receiver.POST(post())).status).toBe(500);
+    const ready = deferred();
+    const realInit = App.prototype.init.bind(app);
+    init.mockImplementationOnce(async () => {
+      await realInit();
+      await ready.promise;
+    });
+    const requests = [receiver.POST(post()), receiver.POST(post())];
+    await vi.waitFor(() => expect(waitUntil).toHaveBeenCalledTimes(3));
+    expect(authorize).not.toHaveBeenCalled();
+    ready.resolve();
+    const responses = await Promise.all(requests);
+    expect(responses.map((res) => res.status)).toEqual([200, 200]);
+    expect(init).toHaveBeenCalledTimes(2);
+    expect(authorize).toHaveBeenCalledTimes(2);
+  });
+
+  it("reports extractor failures through Bolt's error handler without dispatching the event", async () => {
+    const failure = new Error("extract failed");
+    const handled = vi.fn();
+    const { receiver, authorize } = setup({
+      customPropertiesExtractor() {
+        throw failure;
+      },
+      async processEventErrorHandler({ error, response }) {
+        handled(error);
+        response.writeHead(422).end();
+        return true;
+      },
+    });
+    expect((await receiver.POST(post())).status).toBe(422);
+    expect(handled).toHaveBeenCalledWith(failure);
+    expect(authorize).not.toHaveBeenCalled();
+    await backgroundWork();
+  });
+
+  it("lets Bolt handle a listener failure without rejecting waitUntil", async () => {
+    const { receiver, app } = setup();
+    app.command("/hello", async () => {
+      throw new Error("failed");
+    });
+    expect((await receiver.POST(post())).status).toBe(500);
+    await backgroundWork();
+  });
+
+  it("preserves an acknowledgment if a listener and its error handler both fail", async () => {
+    const { receiver, app } = setup({
+      async processEventErrorHandler() {
+        throw new Error("failed handler");
+      },
+    });
+    app.command("/hello", async ({ ack }) => {
+      await ack("accepted");
+      throw new Error("failed listener");
+    });
+    const response = await receiver.POST(post());
+    expect(await response.text()).toBe("accepted");
+    await vi.waitFor(() => expect(waitUntil).toHaveBeenCalledTimes(2));
+    await backgroundWork();
+    expect(logger.error).toHaveBeenCalledWith(
+      "Slack event error handler failed",
+      expect.any(Error),
+    );
+  });
+
+  it("uses Bolt's timeout when the listener never acknowledges", async () => {
+    const { receiver } = setup({ unhandledRequestTimeoutMillis: 5 });
+    expect((await receiver.POST(post())).status).toBe(404);
+  });
+
+  it("supports an existing Node request stream without draining it or changing its URL", async () => {
+    const { receiver, app } = setup();
+    const event = {
+      type: "app_mention",
+      user: "U1",
+      channel: "C1",
+      text: "hello",
+    };
+    const received = vi.fn();
+    app.event("app_mention", async ({ event }) => {
+      received(event);
+    });
+    const urls: (string | undefined)[] = [];
+    const serve = toNodeHandler(receiver.fetch);
+    const server = createServer((req, res) => {
+      res.once("finish", () => urls.push(req.url));
+      return serve(req, res);
+    }).listen(0, "127.0.0.1");
+    try {
+      await once(server, "listening");
+      const address = server.address();
+      if (!address || typeof address === "string")
+        throw new Error("Missing TCP address");
+      const req = post(
+        JSON.stringify({ type: "event_callback", team_id: "T1", event }),
+      );
+      const response = await fetch(`http://127.0.0.1:${address.port}/custom`, {
         method: "POST",
-        body: testBody,
-        headers: {
-          "content-type": "application/json",
-        },
+        headers: req.headers,
+        body: await req.text(),
       });
-
-      try {
-        await handler(request);
-      } catch (_error) {
-        // Ignore parsing errors for this test
-      }
-
-      expect(parseRequestBodySpy).toHaveBeenCalledWith(request, testBody);
-    });
-
-    describe("URL Verification Challenge", () => {
-      it("should respond with challenge when body.type is url_verification", async () => {
-        const receiver = new VercelReceiver({
-          signingSecret: "test-secret",
-          signatureVerification: false,
-        });
-
-        const handler = receiver.toHandler();
-        const challenge = "test-challenge-value";
-        const request = new Request("http://localhost", {
-          method: "POST",
-          body: JSON.stringify({
-            type: "url_verification",
-            challenge: challenge,
-          }),
-          headers: {
-            "content-type": "application/json",
-          },
-        });
-
-        const response = await handler(request);
-
-        expect(response.status).toBe(200);
-        const body = await response.json();
-        expect(body.challenge).toBe(challenge);
-      });
-
-      it("should return early when body.type is url_verification", async () => {
-        const receiver = new VercelReceiver({
-          signingSecret: "test-secret",
-          signatureVerification: false,
-        });
-
-        const handleSlackEventSpy = vi.spyOn(
-          // oxlint-disable-next-line typescript/no-explicit-any -- we're mocking the handleSlackEvent method
-          receiver as any,
-          "handleSlackEvent",
-        );
-
-        const handler = receiver.toHandler();
-        const request = new Request("http://localhost", {
-          method: "POST",
-          body: JSON.stringify({
-            type: "url_verification",
-            challenge: "test-challenge",
-          }),
-          headers: {
-            "content-type": "application/json",
-          },
-        });
-
-        const response = await handler(request);
-
-        expect(response.status).toBe(200);
-        expect(handleSlackEventSpy).not.toHaveBeenCalled();
-      });
-    });
-
-    describe("verifyRequest", () => {
-      it("should return 401 when x-slack-signature header is missing", async () => {
-        const receiver = new VercelReceiver({ signingSecret: "test-secret" });
-
-        const handler = receiver.toHandler();
-        const request = new Request("http://localhost", {
-          method: "POST",
-          body: JSON.stringify({ type: "event" }),
-          headers: {
-            "content-type": "application/json",
-            "x-slack-request-timestamp": "1234567890",
-            // Missing x-slack-signature
-          },
-        });
-
-        const response = await handler(request);
-
-        expect(response.status).toBe(401);
-        const body = await response.json();
-        expect(body.error).toContain(
-          "Missing required header: x-slack-signature",
-        );
-      });
-
-      it("should return 401 when x-slack-request-timestamp header is missing", async () => {
-        const receiver = new VercelReceiver({ signingSecret: "test-secret" });
-
-        const handler = receiver.toHandler();
-        const request = new Request("http://localhost", {
-          method: "POST",
-          body: JSON.stringify({ type: "event" }),
-          headers: {
-            "content-type": "application/json",
-            "x-slack-signature": "v0=test-signature",
-            // Missing x-slack-request-timestamp
-          },
-        });
-
-        const response = await handler(request);
-
-        expect(response.status).toBe(401);
-        const body = await response.json();
-        expect(body.error).toContain(
-          "Missing required header: x-slack-request-timestamp",
-        );
-      });
-
-      it("should return 401 when signature verification fails", async () => {
-        const receiver = new VercelReceiver({ signingSecret: "test-secret" });
-
-        const handler = receiver.toHandler();
-        const currentTimestamp = Math.floor(Date.now() / 1000).toString();
-        const request = new Request("http://localhost", {
-          method: "POST",
-          body: JSON.stringify({ type: "event" }),
-          headers: {
-            "content-type": "application/json",
-            "x-slack-signature": "v0=invalid-signature",
-            "x-slack-request-timestamp": currentTimestamp,
-          },
-        });
-
-        const response = await handler(request);
-
-        expect(response.status).toBe(401);
-      });
-
-      it("should return 401 when timestamp is stale (over 5 minutes old)", async () => {
-        const receiver = new VercelReceiver({ signingSecret: "test-secret" });
-
-        const handler = receiver.toHandler();
-        // Create a timestamp that's 5 minutes and 1 second old
-        const staleTimestamp = Math.floor(
-          (Date.now() - 5 * 60 * 1000 - 1000) / 1000,
-        ).toString();
-        const request = new Request("http://localhost", {
-          method: "POST",
-          body: JSON.stringify({ type: "event" }),
-          headers: {
-            "content-type": "application/json",
-            "x-slack-signature": "v0=valid-signature-format",
-            "x-slack-request-timestamp": staleTimestamp,
-          },
-        });
-
-        const response = await handler(request);
-
-        expect(response.status).toBe(401);
-      });
-
-      it("should proceed normally when signature verification is disabled", async () => {
-        const receiver = new VercelReceiver({
-          signingSecret: "test-secret",
-          signatureVerification: false,
-        });
-
-        const handler = receiver.toHandler();
-        const request = new Request("http://localhost", {
-          method: "POST",
-          body: JSON.stringify({ type: "event" }),
-          headers: {
-            "content-type": "application/json",
-            // No signature headers required when verification is disabled
-          },
-        });
-
-        const response = await handler(request);
-
-        // Should not be 401 - signature verification is disabled
-        expect(response.status).not.toBe(401);
-      });
-    });
-
-    describe("parseRequestBody", () => {
-      it("should warn and attempt JSON parse for unexpected content-type, success case", async () => {
-        const mockLogger = {
-          debug: vi.fn(),
-          info: vi.fn(),
-          warn: vi.fn(),
-          error: vi.fn(),
-          setLevel: vi.fn(),
-          getLevel: vi.fn(),
-          setName: vi.fn(),
-        };
-
-        const receiver = new VercelReceiver({
-          signingSecret: "test-secret",
-          signatureVerification: false,
-          // oxlint-disable-next-line typescript/no-explicit-any -- we're mocking the logger
-          logger: mockLogger as any,
-        });
-
-        // oxlint-disable-next-line typescript/no-explicit-any -- we're mocking the handleSlackEvent method
-        let capturedBody: any;
-        // oxlint-disable-next-line typescript/no-explicit-any -- we're mocking the handleSlackEvent method
-        vi.spyOn(receiver as any, "handleSlackEvent").mockImplementation(
-          // oxlint-disable-next-line typescript/no-explicit-any -- we're mocking the handleSlackEvent method
-          async (_req: unknown, body: any) => {
-            capturedBody = body;
-            return new Response("", { status: 200 });
-          },
-        );
-
-        const handler = receiver.toHandler();
-        const payload = { type: "event_callback", ok: true };
-        const request = new Request("http://localhost", {
-          method: "POST",
-          body: JSON.stringify(payload),
-          headers: {
-            "content-type": "text/plain",
-          },
-        });
-
-        const response = await handler(request);
-        expect(response.status).toBe(200);
-        expect(capturedBody).toEqual(payload);
-        expect(mockLogger.warn).toHaveBeenCalledWith(
-          "[@vercel/slack-bolt]",
-          "Unexpected content-type detected: text/plain",
-        );
-      });
-
-      it("should warn and return 400 for unexpected content-type with invalid JSON", async () => {
-        const mockLogger = {
-          debug: vi.fn(),
-          info: vi.fn(),
-          warn: vi.fn(),
-          error: vi.fn(),
-          setLevel: vi.fn(),
-          getLevel: vi.fn(),
-          setName: vi.fn(),
-        };
-
-        const receiver = new VercelReceiver({
-          signingSecret: "test-secret",
-          signatureVerification: false,
-          // oxlint-disable-next-line typescript/no-explicit-any -- we're mocking the logger
-          logger: mockLogger as any,
-        });
-
-        const handler = receiver.toHandler();
-        const request = new Request("http://localhost", {
-          method: "POST",
-          body: "{invalid",
-          headers: {
-            "content-type": "text/plain",
-          },
-        });
-
-        const response = await handler(request);
-        expect(response.status).toBe(400);
-        const body = await response.json();
-        expect(body.type).toBe("RequestParsingError");
-        expect(body.error).toContain("text/plain");
-        expect(mockLogger.warn).toHaveBeenCalledWith(
-          "[@vercel/slack-bolt]",
-          "Unexpected content-type detected: text/plain",
-        );
-      });
-      it("should parse application/json and pass object to handleSlackEvent", async () => {
-        const receiver = new VercelReceiver({
-          signingSecret: "test-secret",
-          signatureVerification: false,
-        });
-
-        // oxlint-disable-next-line typescript/no-explicit-any -- we're mocking the handleSlackEvent method
-        let capturedBody: any;
-        // oxlint-disable-next-line typescript/no-explicit-any -- we're mocking the handleSlackEvent method
-        vi.spyOn(receiver as any, "handleSlackEvent").mockImplementation(
-          // oxlint-disable-next-line typescript/no-explicit-any -- we're mocking the handleSlackEvent method
-          async (_req: unknown, body: any) => {
-            capturedBody = body;
-            return new Response("", { status: 200 });
-          },
-        );
-
-        const requestBody = { type: "event_callback", hello: "world" };
-        const handler = receiver.toHandler();
-        const request = new Request("http://localhost", {
-          method: "POST",
-          body: JSON.stringify(requestBody),
-          headers: {
-            "content-type": "application/json",
-          },
-        });
-
-        const response = await handler(request);
-        expect(response.status).toBe(200);
-        expect(capturedBody).toEqual(requestBody);
-      });
-
-      it("should return 400 RequestParsingError for invalid JSON body", async () => {
-        const receiver = new VercelReceiver({
-          signingSecret: "test-secret",
-          signatureVerification: false,
-        });
-
-        const handler = receiver.toHandler();
-        const request = new Request("http://localhost", {
-          method: "POST",
-          // malformed JSON
-          body: '{"type": "event_callback", invalid}',
-          headers: {
-            "content-type": "application/json",
-          },
-        });
-
-        const response = await handler(request);
-        expect(response.status).toBe(400);
-        const body = await response.json();
-        expect(body.type).toBe("RequestParsingError");
-        expect(body.error).toContain("Failed to parse body as JSON data");
-        expect(body.error).toContain("application/json");
-      });
-      it("should parse x-www-form-urlencoded with JSON payload", async () => {
-        const receiver = new VercelReceiver({
-          signingSecret: "test-secret",
-          signatureVerification: false,
-        });
-
-        // oxlint-disable-next-line typescript/no-explicit-any -- we're mocking the handleSlackEvent method
-        let capturedBody: any;
-        // oxlint-disable-next-line typescript/no-explicit-any -- we're mocking the handleSlackEvent method
-        vi.spyOn(receiver as any, "handleSlackEvent").mockImplementation(
-          // oxlint-disable-next-line typescript/no-explicit-any -- we're mocking the handleSlackEvent method
-          async (_req: unknown, body: any) => {
-            capturedBody = body;
-            return new Response("", { status: 200 });
-          },
-        );
-
-        const payload = { type: "block_actions", foo: "bar" };
-        const form = new URLSearchParams({ payload: JSON.stringify(payload) });
-
-        const handler = receiver.toHandler();
-        const request = new Request("http://localhost", {
-          method: "POST",
-          body: form.toString(),
-          headers: {
-            "content-type": "application/x-www-form-urlencoded",
-          },
-        });
-
-        const response = await handler(request);
-        expect(response.status).toBe(200);
-        expect(capturedBody).toEqual(payload);
-      });
-
-      it("should parse x-www-form-urlencoded without payload as key/value map", async () => {
-        const receiver = new VercelReceiver({
-          signingSecret: "test-secret",
-          signatureVerification: false,
-        });
-
-        // oxlint-disable-next-line typescript/no-explicit-any -- we're mocking the handleSlackEvent method
-        let capturedBody: any;
-        // oxlint-disable-next-line typescript/no-explicit-any -- we're mocking the handleSlackEvent method
-        vi.spyOn(receiver as any, "handleSlackEvent").mockImplementation(
-          // oxlint-disable-next-line typescript/no-explicit-any -- we're mocking the handleSlackEvent method
-          async (_req: unknown, body: any) => {
-            capturedBody = body;
-            return new Response("", { status: 200 });
-          },
-        );
-
-        const form = new URLSearchParams({ token: "x", team_id: "T123" });
-
-        const handler = receiver.toHandler();
-        const request = new Request("http://localhost", {
-          method: "POST",
-          body: form.toString(),
-          headers: {
-            "content-type": "application/x-www-form-urlencoded",
-          },
-        });
-
-        const response = await handler(request);
-        expect(response.status).toBe(200);
-        expect(capturedBody).toEqual({ token: "x", team_id: "T123" });
-      });
-
-      it("should return 400 for x-www-form-urlencoded when payload is invalid JSON", async () => {
-        const receiver = new VercelReceiver({
-          signingSecret: "test-secret",
-          signatureVerification: false,
-        });
-
-        const handler = receiver.toHandler();
-        const form = new URLSearchParams({ payload: "{invalid" });
-        const request = new Request("http://localhost", {
-          method: "POST",
-          body: form.toString(),
-          headers: {
-            "content-type": "application/x-www-form-urlencoded",
-          },
-        });
-
-        const response = await handler(request);
-        expect(response.status).toBe(400);
-        const body = await response.json();
-        expect(body.type).toBe("RequestParsingError");
-        expect(body.error).toContain("application/x-www-form-urlencoded");
-      });
-    });
-
-    describe("handleSlackEvent", () => {
-      it("should return 500 when app is not initialized", async () => {
-        const receiver = new VercelReceiver({
-          signingSecret: "test-secret",
-          signatureVerification: false,
-        });
-
-        // Don't call receiver.init() - app remains undefined
-
-        const handler = receiver.toHandler();
-        const request = new Request("http://localhost", {
-          method: "POST",
-          body: JSON.stringify({ type: "event_callback" }),
-          headers: {
-            "content-type": "application/json",
-          },
-        });
-
-        const response = await handler(request);
-
-        expect(response.status).toBe(500);
-        const body = await response.json();
-        expect(body.error).toBe("App not initialized");
-      });
-
-      it("should respond 200 with empty body when ack(undefined) is called", async () => {
-        const receiver = new VercelReceiver({
-          signingSecret: "test-secret",
-          signatureVerification: false,
-        });
-
-        const mockApp = {
-          processEvent: vi.fn(async (event) => {
-            await event.ack(undefined);
-          }),
-        } as unknown as App;
-
-        receiver.init(mockApp);
-
-        const handler = receiver.toHandler();
-        const request = new Request("http://localhost", {
-          method: "POST",
-          body: JSON.stringify({ type: "event_callback" }),
-          headers: {
-            "content-type": "application/json",
-          },
-        });
-
-        const response = await handler(request);
-
-        expect(response.status).toBe(200);
-        const text = await response.text();
-        expect(text).toBe("");
-      });
-
-      it("should respond 200 with string body when ack(string) is called", async () => {
-        const receiver = new VercelReceiver({
-          signingSecret: "test-secret",
-          signatureVerification: false,
-        });
-
-        const mockApp = {
-          processEvent: vi.fn(async (event) => {
-            await event.ack("ok");
-          }),
-        } as unknown as App;
-
-        receiver.init(mockApp);
-
-        const handler = receiver.toHandler();
-        const request = new Request("http://localhost", {
-          method: "POST",
-          body: JSON.stringify({ type: "event_callback" }),
-          headers: {
-            "content-type": "application/json",
-          },
-        });
-
-        const response = await handler(request);
-
-        expect(response.status).toBe(200);
-        const text = await response.text();
-        expect(text).toBe("ok");
-      });
-
-      it("should respond 200 with JSON string when ack(object) is called", async () => {
-        const receiver = new VercelReceiver({
-          signingSecret: "test-secret",
-          signatureVerification: false,
-        });
-
-        const ackBody = { success: true, data: { a: 1 } };
-        const mockApp = {
-          processEvent: vi.fn(async (event) => {
-            await event.ack(ackBody);
-          }),
-        } as unknown as App;
-
-        receiver.init(mockApp);
-
-        const handler = receiver.toHandler();
-        const request = new Request("http://localhost", {
-          method: "POST",
-          body: JSON.stringify({ type: "event_callback" }),
-          headers: {
-            "content-type": "application/json",
-          },
-        });
-
-        const response = await handler(request);
-
-        expect(response.status).toBe(200);
-        const text = await response.text();
-        expect(JSON.parse(text)).toEqual(ackBody);
-      });
-
-      it("should create ReceiverEvent with body and retry headers", async () => {
-        const receiver = new VercelReceiver({
-          signingSecret: "test-secret",
-          signatureVerification: false,
-        });
-
-        // oxlint-disable-next-line typescript/no-explicit-any -- we're mocking the processEvent method
-        let capturedEvent: any;
-        const mockApp = {
-          processEvent: vi.fn(async (event) => {
-            capturedEvent = event;
-            await event.ack();
-          }),
-        } as unknown as App;
-
-        receiver.init(mockApp);
-
-        const handler = receiver.toHandler();
-        const requestBody = { type: "event_callback", foo: "bar" };
-        const request = new Request("http://localhost", {
-          method: "POST",
-          body: JSON.stringify(requestBody),
-          headers: {
-            "content-type": "application/json",
-            "x-slack-retry-num": "2",
-            "x-slack-retry-reason": "http_error",
-          },
-        });
-
-        const response = await handler(request);
-        expect(response.status).toBe(200);
-        expect(capturedEvent).toBeDefined();
-        expect(typeof capturedEvent.ack).toBe("function");
-        expect(capturedEvent.body).toEqual(requestBody);
-        expect(capturedEvent.retryNum).toBe(2);
-        expect(capturedEvent.retryReason).toBe("http_error");
-        expect(capturedEvent.customProperties).toEqual({});
-      });
-
-      it("should respond from ack while event continues processing in background", async () => {
-        const receiver = new VercelReceiver({
-          signingSecret: "test-secret",
-          signatureVerification: false,
-        });
-
-        let resolveDeferred!: () => void;
-        let backgroundPending = false;
-        const mockApp = {
-          processEvent: vi.fn(async (event) => {
-            await event.ack("ok");
-            backgroundPending = true;
-            await new Promise<void>((resolve) => {
-              resolveDeferred = resolve;
-            });
-            backgroundPending = false;
-          }),
-        } as unknown as App;
-
-        receiver.init(mockApp);
-        const handler = receiver.toHandler();
-        const request = new Request("http://localhost", {
-          method: "POST",
-          body: JSON.stringify({ type: "event_callback" }),
-          headers: { "content-type": "application/json" },
-        });
-
-        const response = await handler(request);
-        expect(response.status).toBe(200);
-        const text = await response.text();
-        expect(text).toBe("ok");
-        // The background work should still be pending at this point
-        expect(backgroundPending).toBe(true);
-        // Clean up: allow background to finish
-        resolveDeferred();
-      });
-
-      it("should log background error and resolve the background promise when it rejects", async () => {
-        const mockLogger = {
-          debug: vi.fn(),
-          info: vi.fn(),
-          warn: vi.fn(),
-          error: vi.fn(),
-          setLevel: vi.fn(),
-          getLevel: vi.fn(),
-        };
-
-        const receiver = new VercelReceiver({
-          signingSecret: "test-secret",
-          signatureVerification: false,
-          // oxlint-disable-next-line typescript/no-explicit-any -- we're mocking the logger
-          logger: mockLogger as any,
-        });
-
-        let bgDone!: () => void;
-        const bgPromise = new Promise<void>((resolve) => {
-          bgDone = resolve;
-        });
-
-        // oxlint-disable-next-line typescript/no-explicit-any -- we're mocking the waitUntil function
-        (waitUntil as any).mockImplementation(async (p: any) => {
-          try {
-            await p;
-          } finally {
-            bgDone();
-          }
-        });
-
-        const mockApp = {
-          processEvent: vi.fn(async (event) => {
-            await event.ack("ok");
-            throw new Error("boom");
-          }),
-        } as unknown as App;
-
-        receiver.init(mockApp);
-        const handler = receiver.toHandler();
-        const request = new Request("http://localhost", {
-          method: "POST",
-          body: JSON.stringify({ type: "event_callback" }),
-          headers: { "content-type": "application/json" },
-        });
-
-        const response = await handler(request);
-        expect(response.status).toBe(200);
-
-        await bgPromise;
-        expect(mockLogger.error).toHaveBeenCalled();
-      });
-
-      it("should include customProperties from customPropertiesExtractor", async () => {
-        const receiver = new VercelReceiver({
-          signingSecret: "test-secret",
-          signatureVerification: false,
-          customPropertiesExtractor: (req) => ({
-            ua: req.headers.get("user-agent") || "",
-            tag: "test",
-          }),
-        });
-
-        // oxlint-disable-next-line typescript/no-explicit-any -- we're mocking the processEvent method
-        let capturedEvent: any;
-        const mockApp = {
-          processEvent: vi.fn(async (event) => {
-            capturedEvent = event;
-            await event.ack();
-          }),
-        } as unknown as App;
-
-        receiver.init(mockApp);
-
-        const handler = receiver.toHandler();
-        const requestBody = { type: "event_callback" };
-        const request = new Request("http://localhost", {
-          method: "POST",
-          body: JSON.stringify(requestBody),
-          headers: {
-            "content-type": "application/json",
-            "user-agent": "vitest",
-          },
-        });
-
-        const response = await handler(request);
-        expect(response.status).toBe(200);
-        expect(capturedEvent).toBeDefined();
-        expect(capturedEvent.customProperties).toEqual({
-          ua: "vitest",
-          tag: "test",
-        });
-      });
-
-      it("should return 408 when ack is not called within timeout", async () => {
-        const receiver = new VercelReceiver({
-          signingSecret: "test-secret",
-          signatureVerification: false,
-          ackTimeoutMs: 10,
-        });
-
-        const mockApp = {
-          processEvent: vi.fn(async () => {
-            // Simulate long-running background work without calling ack
-            await new Promise((resolve) => setTimeout(resolve, 50));
-          }),
-        } as unknown as App;
-
-        receiver.init(mockApp);
-        const handler = receiver.toHandler();
-        const request = new Request("http://localhost", {
-          method: "POST",
-          body: JSON.stringify({ type: "event_callback" }),
-          headers: { "content-type": "application/json" },
-        });
-
-        const response = await handler(request);
-        expect(response.status).toBe(408);
-        const body = await response.json();
-        expect(body.error).toBe("Request timeout");
-      });
-
-      it("should throw ReceiverMultipleAckError when ack is called after timeout", async () => {
-        const receiver = new VercelReceiver({
-          signingSecret: "test-secret",
-          signatureVerification: false,
-          ackTimeoutMs: 10,
-        });
-
-        let ackError: Error | null = null;
-        const mockApp = {
-          processEvent: vi.fn(async (event) => {
-            // Wait for timeout to fire
-            await new Promise((resolve) => setTimeout(resolve, 50));
-            // Now try to ack after timeout has already rejected
-            try {
-              await event.ack("late response");
-            } catch (error) {
-              ackError = error as Error;
-            }
-          }),
-        } as unknown as App;
-
-        receiver.init(mockApp);
-        const handler = receiver.toHandler();
-        const request = new Request("http://localhost", {
-          method: "POST",
-          body: JSON.stringify({ type: "event_callback" }),
-          headers: { "content-type": "application/json" },
-        });
-
-        const response = await handler(request);
-        expect(response.status).toBe(408);
-
-        // Wait for background processing to complete
-        await new Promise((resolve) => setTimeout(resolve, 100));
-
-        // Late ack should throw an error indicating it was too late
-        expect(ackError).toBeInstanceOf(ReceiverMultipleAckError);
-      });
-    });
-
-    describe("beforeProcess", () => {
-      it("should call beforeProcess with request and parsed body", async () => {
-        const beforeProcess = vi.fn();
-        const receiver = new VercelReceiver({
-          signingSecret: "test-secret",
-          signatureVerification: false,
-          beforeProcess,
-        });
-
-        // oxlint-disable-next-line typescript/no-explicit-any -- we're mocking the handleSlackEvent method
-        vi.spyOn(receiver as any, "handleSlackEvent").mockResolvedValue(
-          new Response("", { status: 200 }),
-        );
-
-        const handler = receiver.toHandler();
-        const payload = { type: "event_callback", team_id: "T123" };
-        const request = new Request("http://localhost", {
-          method: "POST",
-          body: JSON.stringify(payload),
-          headers: { "content-type": "application/json" },
-        });
-
-        await handler(request);
-
-        expect(beforeProcess).toHaveBeenCalledTimes(1);
-        expect(beforeProcess).toHaveBeenCalledWith(
-          expect.any(Request),
-          payload,
-        );
-      });
-
-      it("should short-circuit when beforeProcess returns a Response", async () => {
-        const customResponse = new Response("intercepted", { status: 202 });
-        const beforeProcess = vi.fn().mockResolvedValue(customResponse);
-        const receiver = new VercelReceiver({
-          signingSecret: "test-secret",
-          signatureVerification: false,
-          beforeProcess,
-        });
-
-        const handleSlackEventSpy = vi.spyOn(
-          // oxlint-disable-next-line typescript/no-explicit-any -- we're mocking the handleSlackEvent method
-          receiver as any,
-          "handleSlackEvent",
-        );
-
-        const handler = receiver.toHandler();
-        const request = new Request("http://localhost", {
-          method: "POST",
-          body: JSON.stringify({ type: "event_callback" }),
-          headers: { "content-type": "application/json" },
-        });
-
-        const response = await handler(request);
-
-        expect(response.status).toBe(202);
-        expect(await response.text()).toBe("intercepted");
-        expect(handleSlackEventSpy).not.toHaveBeenCalled();
-      });
-
-      it("should continue to handleSlackEvent when beforeProcess returns void", async () => {
-        const beforeProcess = vi.fn().mockResolvedValue(undefined);
-        const receiver = new VercelReceiver({
-          signingSecret: "test-secret",
-          signatureVerification: false,
-          beforeProcess,
-        });
-
-        const handleSlackEventSpy = vi
-          // oxlint-disable-next-line typescript/no-explicit-any -- we're mocking the handleSlackEvent method
-          .spyOn(receiver as any, "handleSlackEvent")
-          .mockResolvedValue(new Response("", { status: 200 }));
-
-        const handler = receiver.toHandler();
-        const request = new Request("http://localhost", {
-          method: "POST",
-          body: JSON.stringify({ type: "event_callback" }),
-          headers: { "content-type": "application/json" },
-        });
-
-        await handler(request);
-
-        expect(beforeProcess).toHaveBeenCalled();
-        expect(handleSlackEventSpy).toHaveBeenCalled();
-      });
-
-      it("should provide a request with readable body to beforeProcess", async () => {
-        let capturedBody: string | undefined;
-        const beforeProcess = vi
-          .fn()
-          .mockImplementation(async (req: Request) => {
-            capturedBody = await req.text();
-            return undefined;
-          });
-
-        const receiver = new VercelReceiver({
-          signingSecret: "test-secret",
-          signatureVerification: false,
-          beforeProcess,
-        });
-
-        // oxlint-disable-next-line typescript/no-explicit-any -- we're mocking the handleSlackEvent method
-        vi.spyOn(receiver as any, "handleSlackEvent").mockResolvedValue(
-          new Response("", { status: 200 }),
-        );
-
-        const handler = receiver.toHandler();
-        const payload = { type: "event_callback", team_id: "T123" };
-        const request = new Request("http://localhost", {
-          method: "POST",
-          body: JSON.stringify(payload),
-          headers: { "content-type": "application/json" },
-        });
-
-        await handler(request);
-
-        expect(capturedBody).toBe(JSON.stringify(payload));
-      });
-    });
-  });
-  describe("integration", () => {
-    it("should handle request via createHandler with parsed body and ack", async () => {
-      const receiver = new VercelReceiver({
-        signingSecret: "test-secret",
-        signatureVerification: false,
-      });
-
-      // oxlint-disable-next-line typescript/no-explicit-any -- we're mocking the processEvent method
-      let capturedEvent: any;
-      const app = {
-        init: vi.fn(async () => {}),
-        // oxlint-disable-next-line typescript/no-explicit-any -- we're mocking the processEvent method
-        processEvent: vi.fn(async (event: any) => {
-          capturedEvent = event;
-          await event.ack({ ok: true });
-        }),
-      } as unknown as App;
-
-      const handler = createHandler(app, receiver);
-
-      const payload = { type: "event_callback", hello: "world" };
-      const request = new Request("http://localhost", {
-        method: "POST",
-        body: JSON.stringify(payload),
-        headers: { "content-type": "application/json" },
-      });
-
-      const response = await handler(request);
-
       expect(response.status).toBe(200);
-      const text = await response.text();
-      expect(JSON.parse(text)).toEqual({ ok: true });
-      expect(capturedEvent?.body).toEqual(payload);
-      expect(app.processEvent).toHaveBeenCalledTimes(1);
-      expect(app.init).toHaveBeenCalledTimes(1);
+      await backgroundWork();
+      expect(received).toHaveBeenCalledWith(event);
+      expect(urls).toEqual(["/custom"]);
+    } finally {
+      server.close();
+    }
+  });
+});
+
+describe("Bolt OAuth", () => {
+  const oauth = {
+    signingSecret,
+    logger,
+    clientId: "client",
+    clientSecret: "secret",
+    stateSecret: "state",
+    installationStore: new MemoryInstallationStore(),
+    scopes: ["chat:write"],
+    redirectUri: url,
+  };
+
+  it("requires OAuth credentials and a store instead of silently enabling in-memory storage", () => {
+    expect(
+      () => new VercelReceiver({ ...oauth, installationStore: undefined }),
+    ).toThrow(/installationStore/);
+    expect(
+      () => new VercelReceiver({ ...oauth, clientSecret: undefined }),
+    ).toThrow(/clientSecret/);
+    expect(
+      () => new VercelReceiver({ ...oauth, stateSecret: undefined }),
+    ).toThrow(/stateSecret/);
+  });
+
+  it.each([
+    "/relative",
+    "ftp://example.com/slack",
+    `${url}?code=foo`,
+    `${url}#fragment`,
+  ])("rejects an invalid redirect URI: %s", (redirectUri) => {
+    expect(() => new VercelReceiver({ ...oauth, redirectUri })).toThrow(
+      AppInitializationError,
+    );
+  });
+
+  it("serves install and callback on one route, preserving the state cookie and callback URL", async () => {
+    const { GET } = new VercelReceiver({
+      ...oauth,
+      installerOptions: {
+        directInstall: true,
+        callbackOptions: {
+          async beforeInstallation(options, req, res) {
+            res.end(JSON.stringify({ scopes: options.scopes, url: req.url }));
+            return false;
+          },
+          failure(_error, _options, _req, res) {
+            res.writeHead(403).end();
+          },
+        },
+      },
+    });
+    const install = await GET(new Request(url));
+    expect(install.status).toBe(302);
+    const redirect = new URL(install.headers.get("location")!);
+    expect(redirect.searchParams.get("redirect_uri")).toBe(url);
+    expect(redirect.searchParams.get("scope")).toBe("chat:write");
+    const state = redirect.searchParams.get("state");
+    expect(state).toBeTruthy();
+    const cookie = install.headers.get("set-cookie")!.split(";")[0];
+    const callback = `${url}?code=test&state=${state}`;
+    const rejected = await GET(new Request(callback));
+    expect(rejected.status).toBe(403);
+    const response = await GET(new Request(callback, { headers: { cookie } }));
+    expect(await response.json()).toEqual({
+      scopes: oauth.scopes,
+      url: `/api/team/slack?code=test&state=${state}`,
     });
   });
 
-  it("falls back to console.error when createHandler init fails", async () => {
-    const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-
-    const receiver = new VercelReceiver({
-      signingSecret: "test-secret",
-      signatureVerification: false,
+  it("routes an OAuth denial to the failure callback and tracks its work after the response", async () => {
+    const pending = deferred();
+    const { GET } = new VercelReceiver({
+      ...oauth,
+      installerOptions: {
+        callbackOptions: {
+          async failureAsync(_error, _options, _req, res) {
+            res.writeHead(403).end();
+            await pending.promise;
+          },
+        },
+      },
     });
-
-    const app = {
-      init: vi.fn(async () => {
-        throw new Error("boom");
-      }),
-    } as unknown as App;
-
-    const handler = createHandler(app, receiver);
-
-    const request = new Request("http://localhost", {
-      method: "POST",
-      body: JSON.stringify({ type: "event_callback" }),
-      headers: { "content-type": "application/json" },
-    });
-
-    const response = await handler(request);
-
-    expect(response.status).toBe(500);
-    const json = await response.json();
-    expect(json).toHaveProperty("type", "HandlerError");
-
-    expect(consoleSpy).toHaveBeenCalledTimes(1);
-    const args = consoleSpy.mock.calls[0] ?? [];
-    expect(typeof args[0]).toBe("string");
-    expect(String(args[0])).toContain("createHandler");
-    expect(args[1]).toBeInstanceOf(Error);
-
-    consoleSpy.mockRestore();
+    const response = await GET(new Request(`${url}?error=access_denied`));
+    expect(response.status).toBe(403);
+    expect(waitUntil).toHaveBeenCalledOnce();
+    pending.resolve();
+    await backgroundWork();
   });
 
-  it("should recover after transient init failure", async () => {
-    const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-
-    const receiver = new VercelReceiver({
-      signingSecret: "test-secret",
-      signatureVerification: false,
+  it("ends failed installs rather than leaving the function open", async () => {
+    const { GET } = new VercelReceiver({
+      ...oauth,
+      installerOptions: {
+        installPathOptions: {
+          async beforeRedirection() {
+            throw new Error("failed");
+          },
+        },
+      },
     });
-
-    let initCallCount = 0;
-    const app = {
-      init: vi.fn(async () => {
-        initCallCount++;
-        if (initCallCount === 1) {
-          throw new Error("transient failure");
-        }
-        // Second call succeeds
-      }),
-      processEvent: vi.fn(async (event) => {
-        await event.ack({ ok: true });
-      }),
-    } as unknown as App;
-
-    const handler = createHandler(app, receiver);
-
-    // First request - init fails
-    const request1 = new Request("http://localhost", {
-      method: "POST",
-      body: JSON.stringify({ type: "event_callback" }),
-      headers: { "content-type": "application/json" },
-    });
-    const response1 = await handler(request1);
-    expect(response1.status).toBe(500);
-
-    // Second request - should retry init and succeed
-    const request2 = new Request("http://localhost", {
-      method: "POST",
-      body: JSON.stringify({ type: "event_callback" }),
-      headers: { "content-type": "application/json" },
-    });
-    const response2 = await handler(request2);
-
-    // This should succeed because init should be retried
-    expect(response2.status).toBe(200);
-    expect(app.init).toHaveBeenCalledTimes(2);
-
-    consoleSpy.mockRestore();
+    expect((await GET(new Request(url))).status).toBe(500);
+    await backgroundWork();
   });
 });
