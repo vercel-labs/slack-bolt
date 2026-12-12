@@ -1,6 +1,7 @@
 import type { RequestListener } from "node:http";
 import {
   type App,
+  HTTPModuleFunctions,
   HTTPReceiver,
   HTTPReceiverDeferredRequestError,
   type HTTPReceiverOptions,
@@ -29,6 +30,21 @@ export class VercelReceiver extends HTTPReceiver {
     signingSecret = process.env.SLACK_SIGNING_SECRET ?? "",
     ...options
   }: VercelReceiverOptions = {}) {
+    // Bolt runs this hook after processEvent has already rejected, so its
+    // work needs a separate waitUntil registration.
+    const handler = options.processEventErrorHandler;
+    if (handler) {
+      options.processEventErrorHandler = (args) => {
+        const work = Promise.resolve()
+          .then(() => handler(args))
+          .catch((error) => {
+            args.logger.error("Slack error handler failed", error);
+            return HTTPModuleFunctions.defaultProcessEventErrorHandler(args);
+          });
+        waitUntil(work);
+        return work;
+      };
+    }
     super({ ...options, signingSecret, endpoints: eventsPath });
   }
 

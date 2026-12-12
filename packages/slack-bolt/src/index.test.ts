@@ -43,6 +43,17 @@ function gate() {
   return { promise, open };
 }
 
+async function expectTrackedUntilOpen(pending: ReturnType<typeof gate>) {
+  const done = vi.fn();
+  const tasks = vi.mocked(waitUntil).mock.calls.map(([task]) => task);
+  const work = Promise.all(tasks).then(done);
+  await setImmediate();
+  expect(done).not.toHaveBeenCalled();
+  pending.open();
+  await work;
+  expect(done).toHaveBeenCalledOnce();
+}
+
 beforeEach(() => {
   vi.stubEnv("SLACK_SIGNING_SECRET", "test-secret");
 });
@@ -65,13 +76,32 @@ it("serves a signed POST with no receiver options and keeps work alive after ack
   const response = await POST(command());
   expect(await response.text()).toBe("accepted");
   expect(waitUntil).toHaveBeenCalledOnce();
-  const done = vi.fn();
-  const work = vi.mocked(waitUntil).mock.calls[0][0].then(done);
-  await setImmediate();
-  expect(done).not.toHaveBeenCalled();
-  listener.open();
-  await work;
-  expect(done).toHaveBeenCalledOnce();
+  await expectTrackedUntilOpen(listener);
+});
+
+it("keeps the async error handler alive when a listener fails after ack", async () => {
+  const started = gate();
+  const recovery = gate();
+  const receiver = new VercelReceiver({
+    async processEventErrorHandler() {
+      started.open();
+      await recovery.promise;
+      return false;
+    },
+  });
+  const app = new App({ receiver, authorize });
+  app.error(async (error) => {
+    throw error;
+  });
+  app.command("/hello", async ({ ack }) => {
+    await ack("accepted");
+    throw new Error("listener failed");
+  });
+
+  const response = await receiver.POST(command());
+  expect(await response.text()).toBe("accepted");
+  await started.promise;
+  await expectTrackedUntilOpen(recovery);
 });
 
 it("reports failed initialization to Bolt, then shares a retry across concurrent requests", async () => {
@@ -103,8 +133,9 @@ it("reports failed initialization to Bolt, then shares a retry across concurrent
   expect(handled).toHaveBeenCalledWith(failure);
   await expect(vi.mocked(waitUntil).mock.calls[0][0]).resolves.toBeUndefined();
 
+  vi.mocked(waitUntil).mockClear();
   const requests = [fetch(command()), fetch(command())];
-  await vi.waitFor(() => expect(waitUntil).toHaveBeenCalledTimes(3));
+  await vi.waitFor(() => expect(waitUntil).toHaveBeenCalledTimes(2));
   expect(processEvent).not.toHaveBeenCalled();
   ready.open();
   const responses = await Promise.all(requests);

@@ -21,7 +21,7 @@ Use Node.js 22 or later and `@slack/bolt` `^4.7.3` or `^5.0.0`. Install Bolt as 
 
 ### `VercelReceiver`
 
-`VercelReceiver` extends Bolt's `HTTPReceiver`. Your framework serves the route; Bolt verifies Slack's signature, parses the body and sends the acknowledgment. After `ack()`, Vercel's `waitUntil` keeps the function running until your listeners finish, up to the function's duration limit.
+`VercelReceiver` extends Bolt's `HTTPReceiver`. Your framework serves the route; Bolt verifies Slack's signature, parses the body and sends the acknowledgment. After `ack()`, Vercel's `waitUntil` keeps the function running until your listeners and any custom `processEventErrorHandler` finish, up to the function's duration limit.
 
 For a single workspace, set `SLACK_SIGNING_SECRET` and `SLACK_BOT_TOKEN`. No receiver options, server or `vercel.json` are needed:
 
