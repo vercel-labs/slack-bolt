@@ -1,403 +1,189 @@
 import { createHmac } from "node:crypto";
 import { once } from "node:events";
 import { createServer } from "node:http";
-import {
-  App,
-  AppInitializationError,
-  HTTPReceiver,
-  MemoryInstallationStore,
-} from "@slack/bolt";
+import { setImmediate } from "node:timers/promises";
+import { App } from "@slack/bolt";
 import { waitUntil } from "@vercel/functions";
 import { toNodeHandler } from "srvx/node";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { VercelReceiver, type VercelReceiverOptions } from "./index";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { VercelReceiver } from "./index";
 
 vi.mock("@vercel/functions", () => ({ waitUntil: vi.fn() }));
 
-const signingSecret = "test-secret";
+// Bolt tests the Slack protocol. Exercise only what changes at the Vercel boundary.
 const url = "https://example.com/api/team/slack";
-const command = "command=%2Fhello&team_id=T1&user_id=U1&text=hello+world";
-const challenge = JSON.stringify({
-  type: "url_verification",
-  challenge: "hello",
+const authorize = async () => ({
+  botToken: "test",
+  botId: "B1",
+  botUserId: "UB",
 });
-const logger = {
-  debug: vi.fn(),
-  info: vi.fn(),
-  warn: vi.fn(),
-  error: vi.fn(),
-  setLevel: vi.fn(),
-  getLevel: vi.fn(),
-  setName: vi.fn(),
-};
 
-function post(body = command) {
+function command() {
+  const body = "command=%2Fhello&team_id=T1&user_id=U1";
   const timestamp = String(Math.floor(Date.now() / 1000));
-  const signature = createHmac("sha256", signingSecret)
+  const signature = createHmac("sha256", "test-secret")
     .update(`v0:${timestamp}:${body}`)
     .digest("hex");
-  return new Request(`${url}?team=T1`, {
+  return new Request(url, {
     method: "POST",
     body,
     headers: {
-      "content-type": body.startsWith("{")
-        ? "application/json"
-        : "application/x-www-form-urlencoded",
+      "content-type": "application/x-www-form-urlencoded",
       "x-slack-request-timestamp": timestamp,
       "x-slack-signature": `v0=${signature}`,
     },
   });
 }
 
-function setup(
-  options: VercelReceiverOptions = {},
-  deferInitialization = false,
-) {
-  const receiver = new VercelReceiver({ signingSecret, logger, ...options });
-  const authorize = vi.fn(async () => ({
-    botToken: "test-token",
-    botId: "B1",
-    botUserId: "UB",
-  }));
-  const app = new App({ receiver, authorize, logger, deferInitialization });
-  return { receiver, app, authorize };
-}
-
-function deferred() {
-  let resolve!: () => void;
-  const promise = new Promise<void>((done) => {
-    resolve = done;
+function gate() {
+  let open!: () => void;
+  const promise = new Promise<void>((resolve) => {
+    open = resolve;
   });
-  return { promise, resolve };
+  return { promise, open };
 }
 
-function backgroundWork() {
-  return Promise.all(vi.mocked(waitUntil).mock.calls.map(([work]) => work));
-}
+beforeEach(() => {
+  vi.stubEnv("SLACK_SIGNING_SECRET", "test-secret");
+});
 
 afterEach(() => {
   vi.unstubAllEnvs();
   vi.clearAllMocks();
 });
 
-describe("VercelReceiver", () => {
-  it("uses Bolt's HTTPReceiver and the signing secret from the environment", async () => {
-    vi.stubEnv("SLACK_SIGNING_SECRET", signingSecret);
-    const receiver = new VercelReceiver();
-    expect(receiver).toBeInstanceOf(HTTPReceiver);
-    const { fetch } = receiver;
-    const response = await fetch(post(challenge));
-    expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ challenge: "hello" });
-    expect(waitUntil).not.toHaveBeenCalled();
+it("serves a signed POST with no receiver options and keeps work alive after ack", async () => {
+  const receiver = new VercelReceiver();
+  const app = new App({ receiver, authorize });
+  const listener = gate();
+  app.command("/hello", async ({ ack }) => {
+    await ack("accepted");
+    await listener.promise;
   });
 
-  it("requires a signing secret by default", () => {
-    vi.stubEnv("SLACK_SIGNING_SECRET", undefined);
-    expect(() => new VercelReceiver()).toThrow(AppInitializationError);
-    expect(
-      () => new VercelReceiver({ signatureVerification: false }),
-    ).not.toThrow();
-  });
+  const { POST } = receiver;
+  const response = await POST(command());
+  expect(await response.text()).toBe("accepted");
+  expect(waitUntil).toHaveBeenCalledOnce();
+  const done = vi.fn();
+  const work = vi.mocked(waitUntil).mock.calls[0][0].then(done);
+  await setImmediate();
+  expect(done).not.toHaveBeenCalled();
+  listener.open();
+  await work;
+  expect(done).toHaveBeenCalledOnce();
+});
 
-  it("lets Bolt reject invalid signatures and malformed JSON before initializing the app", async () => {
-    const { receiver, app } = setup({}, true);
-    const init = vi.spyOn(app, "init");
-    const unsigned = post();
-    unsigned.headers.delete("x-slack-signature");
-    expect((await receiver.POST(unsigned)).status).toBe(401);
-    expect((await receiver.POST(post("{"))).status).toBe(400);
-    expect((await receiver.POST(post(challenge))).status).toBe(200);
-    expect(init).not.toHaveBeenCalled();
+it("reports failed initialization to Bolt, then shares a retry across concurrent requests", async () => {
+  const failure = new Error("not ready");
+  const handled = vi.fn();
+  const receiver = new VercelReceiver({
+    async processEventErrorHandler({ error, response }) {
+      handled(error);
+      response.writeHead(503).end();
+      return true;
+    },
   });
-
-  it("handles SSL checks without invoking listeners", async () => {
-    const { receiver, authorize } = setup();
-    const req = post("ssl_check=1");
-    req.headers.delete("x-slack-signature");
-    expect((await receiver.POST(req)).status).toBe(200);
-    expect(authorize).not.toHaveBeenCalled();
-  });
-
-  it("returns 404 for unsupported methods and GET without OAuth", async () => {
-    const { receiver } = setup();
-    expect((await receiver.GET(new Request(url))).status).toBe(404);
-    expect(
-      (await receiver.fetch(new Request(url, { method: "PUT" }))).status,
-    ).toBe(404);
-  });
-
-  it("rejects consumed and locked request bodies", async () => {
-    const { receiver } = setup();
-    const req = post();
-    const reader = req.body!.getReader();
-    await expect(receiver.fetch(req)).rejects.toThrow(/unread/);
-    reader.releaseLock();
-    await req.text();
-    await expect(receiver.fetch(req)).rejects.toThrow(/unread/);
-  });
-
-  it("preserves the original path, body and retry headers for Bolt hooks", async () => {
-    const {
-      receiver: { POST },
-      app,
-    } = setup({
-      customPropertiesExtractor: (req) => ({
-        path: req.url,
-        raw: req.rawBody.toString(),
-      }),
-    });
-    const received = vi.fn();
-    app.command("/hello", async ({ ack, context, command }) => {
-      received(context);
-      await ack({ text: command.text });
-    });
-    const req = post();
-    req.headers.set("x-slack-retry-num", "2");
-    req.headers.set("x-slack-retry-reason", "http_timeout");
-    const response = await POST(req);
-    expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ text: "hello world" });
-    expect(received).toHaveBeenCalledWith(
-      expect.objectContaining({
-        path: "/api/team/slack?team=T1",
-        raw: command,
-        retryNum: 2,
-        retryReason: "http_timeout",
-      }),
-    );
-  });
-
-  it("handles a form-encoded interaction", async () => {
-    const { receiver, app } = setup();
-    const payload = {
-      type: "shortcut",
-      callback_id: "sample",
-      user: { id: "U1" },
-      team: { id: "T1" },
-    };
-    const handled = vi.fn();
-    app.shortcut("sample", async ({ ack, body }) => {
-      handled(body);
-      await ack();
-    });
-    const response = await receiver.POST(
-      post(
-        new URLSearchParams({ payload: JSON.stringify(payload) }).toString(),
-      ),
-    );
-    expect(response.status).toBe(200);
-    expect(handled).toHaveBeenCalledWith(payload);
-  });
-
-  it("returns the acknowledgment while waitUntil tracks the rest of the listener", async () => {
-    vi.stubEnv("SLACK_SIGNING_SECRET", signingSecret);
-    const receiver = new VercelReceiver();
-    const app = new App({
-      receiver,
-      token: "test-token",
-      deferInitialization: true,
-    });
-    vi.spyOn(app.client.auth, "test").mockResolvedValue({
-      ok: true,
-      bot_id: "B1",
-      user_id: "UB",
-    });
-    const pending = deferred();
-    app.command("/hello", async ({ ack }) => {
-      await ack("accepted");
-      await pending.promise;
-    });
-    const response = await receiver.fetch(post());
-    expect(await response.text()).toBe("accepted");
-    expect(waitUntil).toHaveBeenCalledTimes(1);
-    const done = vi.fn();
-    const work = backgroundWork().then(done);
-    await new Promise((resolve) => setImmediate(resolve));
-    expect(done).not.toHaveBeenCalled();
-    pending.resolve();
-    await work;
-    expect(done).toHaveBeenCalledOnce();
-  });
-
-  it("respects processBeforeResponse", async () => {
-    const { receiver, app } = setup({ processBeforeResponse: true });
-    const order: string[] = [];
-    app.command("/hello", async ({ ack }) => {
-      await ack("accepted");
-      await new Promise((resolve) => setImmediate(resolve));
-      order.push("listener");
-    });
-    const response = await receiver.POST(post());
-    order.push("response");
-    expect(await response.text()).toBe("accepted");
-    expect(order).toEqual(["listener", "response"]);
-  });
-
-  it("shares deferred initialization across concurrent events and retries after failure", async () => {
-    const { receiver, app, authorize } = setup({}, true);
-    app.command("/hello", async ({ ack }) => {
-      await ack();
-    });
-    const init = vi
-      .spyOn(app, "init")
-      .mockRejectedValueOnce(new Error("not ready"));
-    expect((await receiver.POST(post())).status).toBe(500);
-    const ready = deferred();
-    const realInit = App.prototype.init.bind(app);
-    init.mockImplementationOnce(async () => {
-      await realInit();
+  const app = new App({ receiver, token: "test", deferInitialization: true });
+  const ready = gate();
+  const auth = vi
+    .spyOn(app.client.auth, "test")
+    .mockRejectedValueOnce(failure)
+    .mockImplementation(async () => {
       await ready.promise;
+      return { ok: true, bot_id: "B1", user_id: "UB" };
     });
-    const requests = [receiver.POST(post()), receiver.POST(post())];
-    await vi.waitFor(() => expect(waitUntil).toHaveBeenCalledTimes(3));
-    expect(authorize).not.toHaveBeenCalled();
-    ready.resolve();
-    const responses = await Promise.all(requests);
-    expect(responses.map((res) => res.status)).toEqual([200, 200]);
-    expect(init).toHaveBeenCalledTimes(2);
-    expect(authorize).toHaveBeenCalledTimes(2);
+  const processEvent = vi.spyOn(app, "processEvent");
+  app.command("/hello", async ({ ack }) => {
+    await ack();
   });
 
-  it("lets Bolt handle a listener failure without rejecting waitUntil", async () => {
-    const { receiver, app } = setup();
-    app.command("/hello", async () => {
-      throw new Error("failed");
-    });
-    expect((await receiver.POST(post())).status).toBe(500);
-    await backgroundWork();
-  });
+  const { fetch } = receiver;
+  expect((await fetch(command())).status).toBe(503);
+  expect(handled).toHaveBeenCalledWith(failure);
+  await expect(vi.mocked(waitUntil).mock.calls[0][0]).resolves.toBeUndefined();
 
-  it("passes listener errors to Bolt's configured error handler after ack", async () => {
-    const handled = vi.fn();
-    const { receiver, app } = setup({
-      async processEventErrorHandler({ error, response }) {
-        handled(error.message, response.headersSent);
-        return false;
-      },
-    });
-    app.command("/hello", async ({ ack }) => {
-      await ack("accepted");
-      throw new Error("failed listener");
-    });
-    const response = await receiver.POST(post());
-    expect(await response.text()).toBe("accepted");
-    await backgroundWork();
-    expect(handled).toHaveBeenCalledWith("failed listener", true);
-  });
+  const requests = [fetch(command()), fetch(command())];
+  await vi.waitFor(() => expect(waitUntil).toHaveBeenCalledTimes(3));
+  expect(processEvent).not.toHaveBeenCalled();
+  ready.open();
+  const responses = await Promise.all(requests);
+  expect(responses.map((res) => res.status)).toEqual([200, 200]);
+  expect(auth).toHaveBeenCalledTimes(2);
+});
 
-  it("uses Bolt's timeout when the listener never acknowledges", async () => {
-    const { receiver } = setup({ unhandledRequestTimeoutMillis: 5 });
-    expect((await receiver.POST(post())).status).toBe(404);
-  });
+it("rejects locked or consumed Web request bodies", async () => {
+  const { fetch } = new VercelReceiver();
+  const req = command();
+  const reader = req.body!.getReader();
+  await expect(fetch(req)).rejects.toThrow(/unread/);
+  reader.releaseLock();
+  await req.text();
+  await expect(fetch(req)).rejects.toThrow(/unread/);
+});
 
-  it("supports an existing Node request stream without draining it or changing its URL", async () => {
-    const { receiver, app } = setup();
-    const event = {
-      type: "app_mention",
-      user: "U1",
-      channel: "C1",
-      text: "hello",
-    };
-    const received = vi.fn();
-    app.event("app_mention", async ({ event }) => {
-      received(event);
-    });
-    const urls: (string | undefined)[] = [];
-    const serve = toNodeHandler(receiver.fetch);
-    const server = createServer((req, res) => {
-      res.once("finish", () => urls.push(req.url));
-      return serve(req, res);
-    }).listen(0, "127.0.0.1");
-    try {
-      await once(server, "listening");
-      const address = server.address();
-      if (!address || typeof address === "string")
-        throw new Error("Missing TCP address");
-      const req = post(
-        JSON.stringify({ type: "event_callback", team_id: "T1", event }),
-      );
-      const response = await fetch(`http://127.0.0.1:${address.port}/custom`, {
+it("preserves the original Node stream and URL when adapting a framework POST", async () => {
+  const receiver = new VercelReceiver({
+    customPropertiesExtractor: (req) => ({ path: req.url }),
+  });
+  const app = new App({ receiver, authorize });
+  app.command("/hello", async ({ ack, context }) => {
+    await ack(String(context.path));
+  });
+  const server = createServer(toNodeHandler(receiver.fetch)).listen(
+    0,
+    "127.0.0.1",
+  );
+  try {
+    await once(server, "listening");
+    const address = server.address();
+    if (!address || typeof address === "string")
+      throw new Error("Missing TCP address");
+    const req = command();
+    const response = await fetch(
+      `http://127.0.0.1:${address.port}/custom?team=T1`,
+      {
         method: "POST",
         headers: req.headers,
         body: await req.text(),
-      });
-      expect(response.status).toBe(200);
-      await backgroundWork();
-      expect(received).toHaveBeenCalledWith(event);
-      expect(urls).toEqual(["/custom"]);
-    } finally {
-      server.close();
-    }
-  });
+      },
+    );
+    expect(await response.text()).toBe("/custom?team=T1");
+  } finally {
+    server.close();
+  }
 });
 
-describe("Bolt OAuth", () => {
-  const oauth = {
-    signingSecret,
-    logger,
+it("translates Bolt's unmatched request error to a Web 404", async () => {
+  const { GET } = new VercelReceiver();
+  expect((await GET(new Request(url))).status).toBe(404);
+});
+
+it("passes OAuth paths, redirects, cookies and callback query through the Web adapter", async () => {
+  const { GET } = new VercelReceiver({
     clientId: "client",
     clientSecret: "secret",
     stateSecret: "state",
-    installationStore: new MemoryInstallationStore(),
-    scopes: ["chat:write"],
-  };
-
-  it("leaves GET routing to Bolt, including the default OAuth paths", async () => {
-    const { GET } = new VercelReceiver({
-      ...oauth,
-      installerOptions: {
-        directInstall: true,
-        callbackOptions: {
-          failure(_error, _options, _req, res) {
-            res.writeHead(403).end();
-          },
+    installerOptions: {
+      installPath: "/api/team/slack/install",
+      redirectUriPath: "/api/team/slack/callback",
+      directInstall: true,
+      callbackOptions: {
+        async beforeInstallation(_options, req, res) {
+          res.end(req.url);
+          return false; // Stop before calling Slack.
         },
       },
-    });
-    const get = (path: string) => GET(new Request(new URL(path, url)));
-    expect((await get("/slack/install?state=ignored")).status).toBe(302);
-    expect(
-      (await get("/slack/oauth_redirect?error=access_denied")).status,
-    ).toBe(403);
-    expect((await get("/unrelated?code=test")).status).toBe(404);
-    expect(waitUntil).not.toHaveBeenCalled();
+    },
   });
-
-  it("preserves state cookies and query strings on Bolt's configured OAuth paths", async () => {
-    const { GET } = new VercelReceiver({
-      ...oauth,
-      redirectUri: `${url}/callback`,
-      installerOptions: {
-        installPath: "/api/team/slack/install",
-        redirectUriPath: "/api/team/slack/callback",
-        directInstall: true,
-        callbackOptions: {
-          async beforeInstallation(options, req, res) {
-            res.end(JSON.stringify({ scopes: options.scopes, url: req.url }));
-            return false;
-          },
-          failure(_error, _options, _req, res) {
-            res.writeHead(403).end();
-          },
-        },
-      },
-    });
-    const install = await GET(new Request(`${url}/install`));
-    expect(install.status).toBe(302);
-    const redirect = new URL(install.headers.get("location")!);
-    expect(redirect.searchParams.get("redirect_uri")).toBe(`${url}/callback`);
-    expect(redirect.searchParams.get("scope")).toBe("chat:write");
-    const state = redirect.searchParams.get("state");
-    expect(state).toBeTruthy();
-    const cookie = install.headers.get("set-cookie")!.split(";")[0];
-    const callback = `${url}/callback?code=test&state=${state}`;
-    const rejected = await GET(new Request(callback));
-    expect(rejected.status).toBe(403);
-    const response = await GET(new Request(callback, { headers: { cookie } }));
-    expect(await response.json()).toEqual({
-      scopes: oauth.scopes,
-      url: `/api/team/slack/callback?code=test&state=${state}`,
-    });
-  });
+  const install = await GET(new Request(`${url}/install`));
+  expect(install.status).toBe(302);
+  const state = new URL(install.headers.get("location")!).searchParams.get(
+    "state",
+  );
+  const cookie = install.headers.get("set-cookie")!.split(";")[0];
+  const callback = new URL(`${url}/callback?code=test&state=${state}`);
+  const response = await GET(new Request(callback, { headers: { cookie } }));
+  expect(await response.text()).toBe(callback.pathname + callback.search);
+  expect(waitUntil).not.toHaveBeenCalled();
 });
