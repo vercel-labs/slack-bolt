@@ -3,7 +3,7 @@ import { defineConfig } from "tsdown";
 const srvx = /^srvx(\/|$)/;
 
 export default defineConfig({
-  entry: ["src/index.ts", "src/preview.ts", "src/cli.ts"],
+  entry: ["src/index.ts"],
   format: ["esm", "cjs"],
   dts: true,
   sourcemap: true,
