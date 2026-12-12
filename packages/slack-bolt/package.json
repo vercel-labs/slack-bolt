@@ -39,8 +39,10 @@
   ],
   "repository": {
     "type": "git",
-    "url": "https://github.com/vercel-labs/slack-bolt"
+    "url": "git+https://github.com/vercel-labs/slack-bolt.git",
+    "directory": "packages/slack-bolt"
   },
+  "homepage": "https://github.com/vercel-labs/slack-bolt/tree/master/packages/slack-bolt#readme",
   "bugs": {
     "url": "https://github.com/vercel-labs/slack-bolt/issues"
   },
@@ -83,13 +85,8 @@
   "peerDependencies": {
     "@slack/bolt": "^4.7.3 || ^5.0.0"
   },
-  "peerDependenciesMeta": {
-    "@slack/bolt": {
-      "optional": false
-    }
-  },
   "engines": {
-    "node": ">=22.0.0"
+    "node": ">=22.19.0"
   },
   "publishConfig": {
     "access": "public"
