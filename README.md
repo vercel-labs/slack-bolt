@@ -5,7 +5,7 @@
   <a href="./LICENSE"><img alt="MIT license" src="https://img.shields.io/npm/l/@vercel/slack-bolt.svg?style=for-the-badge&labelColor=000000"></a>
 </div>
 
-A custom Bolt Receiver for deploying Slack [Bolt for Javascript](https://docs.slack.dev/tools/bolt-js/) to Vercel.
+A custom receiver for deploying Slack [Bolt for Javascript](https://docs.slack.dev/tools/bolt-js/) to Vercel.
 
 ## Getting started
 
