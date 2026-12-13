@@ -4,10 +4,10 @@ Run a Slack app in one workspace with a bot token and signing secret. The [Next.
 
 ## Set up locally
 
-Use Node.js 22.19 or newer, pnpm 11 and a Slack workspace where you can install apps. Start from the **repository root** on the `v2` branch. This example uses the [local receiver package](../../packages/slack-bolt) through `workspace:*`, so keep the full repository.
+Use Node.js 22.19 or newer, pnpm 11 and a Slack workspace where you can install apps. Start from the **repository root**. This example uses the [local receiver package](../../packages/slack-bolt) through `workspace:*`, so keep the full repository.
 
 ```sh
-git clone --branch v2 https://github.com/vercel-labs/slack-bolt.git
+git clone https://github.com/vercel-labs/slack-bolt.git
 cd slack-bolt
 pnpm install
 pnpm --filter @vercel/slack-bolt build
@@ -26,6 +26,6 @@ Invite the app to a channel. Run `/bolt`: Slack shows an immediate acknowledgmen
 
 ## Deploy to Vercel
 
-[Import the repository](https://vercel.com/new) from the same branch. Set **Root Directory** to `examples/nextjs`, include files outside the root directory, and set **Build Command** to `pnpm --filter @vercel/slack-bolt build && pnpm build`. Add both variables from [`.env.example`](./.env.example) with their Slack values and deploy.
+[Import the repository](https://vercel.com/new). Set **Root Directory** to `examples/nextjs`, include files outside the root directory, and set **Build Command** to `pnpm --filter @vercel/slack-bolt build && pnpm build`. Add both variables from [`.env.example`](./.env.example) with their Slack values and deploy.
 
 In Slack's **App Manifest**, replace the tunnel origin in all three URLs with the public production origin and verify the event URL again. Slack must be able to reach `/api/slack/events` without signing in to Vercel.
