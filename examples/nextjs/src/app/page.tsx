@@ -1,25 +1,30 @@
-import Link from "next/link";
-import { connection } from "next/server";
-import { getOAuthConfig } from "@/bolt/oauth";
-
-export default async function Home() {
-  await connection();
+export default function Home() {
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center gap-3">
-      <h1>Slack Bolt with Next.js</h1>
-      {getOAuthConfig() ? (
-        <Link
-          prefetch={false}
-          href="/api/slack/install"
-          className="text-blue-500 underline"
-        >
-          Install in Slack
-        </Link>
-      ) : (
-        <p>
-          Try <code>/sample-command</code> in Slack.
-        </p>
-      )}
+    <main>
+      <header>
+        <strong>Slack Bolt with Next.js</strong>
+        <span>Single workspace</span>
+      </header>
+
+      <h1>/bolt</h1>
+      <p>
+        Run this command in the Slack workspace where you installed the app.
+      </p>
+
+      <dl>
+        <dt>Now</dt>
+        <dd>Bolt acknowledges the command immediately.</dd>
+        <dt>After 10s</dt>
+        <dd>
+          The app sends a message with a button. Click it to test the action
+          handler.
+        </dd>
+      </dl>
+
+      <p>
+        Invite the app to a channel and <strong>@mention</strong> it to get a
+        reply.
+      </p>
     </main>
   );
 }
