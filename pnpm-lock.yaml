@@ -7,7 +7,7 @@ settings:
 catalogs:
   default:
     '@types/node':
-      specifier: ^26.6.12
+      specifier: 26.6.12
       version: 26.6.12
     oxfmt:
       specifier: 0.82.0
@@ -16,7 +16,7 @@ catalogs:
       specifier: 1.97.0
       version: 1.97.0
     typescript:
-      specifier: ~7.0.2
+      specifier: 7.0.2
       version: 7.0.2
 
 importers:
@@ -166,10 +166,10 @@ importers:
         version: 3.12.3(ws@8.23.1)
     devDependencies:
       '@arethetypeswrong/cli':
-        specifier: ^0.18.5
+        specifier: 0.18.5
         version: 0.18.5
       '@slack/bolt':
-        specifier: ^5.2.0
+        specifier: 5.2.0
         version: 5.2.0(@types/express@5.0.3)(undici@7.30.1)
       '@types/node':
         specifier: 'catalog:'
@@ -184,16 +184,16 @@ importers:
         specifier: 'catalog:'
         version: 1.97.0
       srvx:
-        specifier: ~1.0.10
+        specifier: 1.0.10
         version: 1.0.10
       tsdown:
-        specifier: ^0.23.10
+        specifier: 0.23.10
         version: 0.23.10(@arethetypeswrong/core@0.18.5)(typescript@7.0.2)(unrun@0.2.34(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2))
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
       vite:
-        specifier: ^8.4.2
+        specifier: 8.4.2
         version: 8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
       vitest:
         specifier: 5.1.2
