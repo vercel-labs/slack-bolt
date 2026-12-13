@@ -1,5 +1,5 @@
 {
-  "$schema": "https://turborepo.dev/schema.v2.json",
+  "$schema": "./node_modules/turbo/schema.json",
   "ui": "tui",
   "tasks": {
     "build": {
@@ -26,22 +26,24 @@
       "tags": ["ci"]
     },
     "lint:fix": {
-      "dependsOn": ["//#lint:fix:root"],
+      "dependsOn": ["//#format:root"],
       "cache": false
     },
     "//#lint:root": {
       "inputs": [
         "*.json",
+        "!skills-lock.json",
         "pnpm-workspace.yaml",
         ".github/**/*.yml",
         "tests/consumer/*.{json,mts}",
         ".changeset/*.json",
         ".vscode/*.json",
         "packages/*/*.{json,mjs}",
-        "examples/*/*.{json,ts,mjs}"
+        "examples/*/*.{json,ts,mjs}",
+        "!examples/*/next-env.d.ts"
       ]
     },
-    "//#lint:fix:root": {
+    "//#format:root": {
       "cache": false
     },
     "test": {
