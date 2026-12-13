@@ -1,30 +1,30 @@
+import Image from "next/image";
+import { CopyCommand } from "./copy-command";
+
+const command = "/bolt";
+
 export default function Home() {
   return (
     <main>
-      <header>
-        <strong>Slack Bolt with Next.js</strong>
-        <span>Single workspace</span>
-      </header>
-
-      <h1>/bolt</h1>
+      <Image
+        src="/vercel.svg"
+        alt="Vercel"
+        width={100}
+        height={20}
+        loading="eager"
+      />
+      <h1>Slack Bolt with Next.js</h1>
       <p>
-        Run this command in the Slack workspace where you installed the app.
+        Run <code translate="no">{command}</code> in Slack. Click{" "}
+        <strong>Got&nbsp;it</strong> when the button appears 10&nbsp;seconds
+        later.
       </p>
-
-      <dl>
-        <dt>Now</dt>
-        <dd>Bolt acknowledges the command immediately.</dd>
-        <dt>After 10s</dt>
-        <dd>
-          The app sends a message with a button. Click it to test the action
-          handler.
-        </dd>
-      </dl>
-
-      <p>
-        Invite the app to a channel and <strong>@mention</strong> it to get a
-        reply.
-      </p>
+      <div className="actions">
+        <CopyCommand command={command} />
+        <a href="https://github.com/vercel-labs/slack-bolt/tree/v2/examples/nextjs">
+          View source <span aria-hidden="true">↗</span>
+        </a>
+      </div>
     </main>
   );
 }
