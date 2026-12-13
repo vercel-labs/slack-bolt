@@ -3,23 +3,11 @@
   "extends": ["//"],
   "tasks": {
     "dev": {
-      "passThroughEnv": [
-        "SLACK_*",
-        "UPSTASH_REDIS_REST_*",
-        "TOKEN_ENCRYPTION_SECRET"
-      ]
+      "passThroughEnv": ["SLACK_SIGNING_SECRET", "SLACK_BOT_TOKEN"]
     },
     "build": {
       "outputs": [".next/**", "!.next/cache/**", "!.next/dev/**"],
-      "env": [
-        "SLACK_SIGNING_SECRET",
-        "SLACK_BOT_TOKEN",
-        "SLACK_CLIENT_ID",
-        "SLACK_CLIENT_SECRET",
-        "SLACK_STATE_SECRET",
-        "UPSTASH_REDIS_REST_URL",
-        "UPSTASH_REDIS_REST_TOKEN"
-      ],
+      "env": ["SLACK_SIGNING_SECRET", "SLACK_BOT_TOKEN"],
       "inputs": [
         "$TURBO_DEFAULT$",
         ".env",

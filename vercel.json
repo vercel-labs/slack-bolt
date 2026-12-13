@@ -21,14 +21,39 @@
         }
       },
       {
-        "name": "slack-bolt-with-next#typecheck",
+        "name": "slack-bolt-with-next-oauth#build",
         "env": {
-          "SLACK_BOT_TOKEN": {
+          "SLACK_SIGNING_SECRET": {
             "constant": {
-              "value": "xoxb-placeholder"
+              "value": "placeholder"
             }
           },
-          "SLACK_SIGNING_SECRET": {
+          "SLACK_CLIENT_ID": {
+            "constant": {
+              "value": "0000000000.0000000000"
+            }
+          },
+          "SLACK_CLIENT_SECRET": {
+            "constant": {
+              "value": "placeholder"
+            }
+          },
+          "SLACK_STATE_SECRET": {
+            "constant": {
+              "value": "ci-only-placeholder-state-secret"
+            }
+          },
+          "TOKEN_ENCRYPTION_SECRET": {
+            "constant": {
+              "value": "0000000000000000000000000000000000000000000000000000000000000000"
+            }
+          },
+          "UPSTASH_REDIS_REST_URL": {
+            "constant": {
+              "value": "https://redis.invalid"
+            }
+          },
+          "UPSTASH_REDIS_REST_TOKEN": {
             "constant": {
               "value": "placeholder"
             }
