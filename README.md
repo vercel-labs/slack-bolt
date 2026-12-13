@@ -9,7 +9,9 @@ A custom [receiver](https://docs.slack.dev/tools/bolt-js/concepts/receiver/) for
 
 ## Getting started
 
-Read the [`@vercel/slack-bolt` documentation](./packages/slack-bolt) to install and configure `VercelReceiver`, or explore Slack’s guides for Bolt for JavaScript:
+Read the [`@vercel/slack-bolt` documentation](./packages/slack-bolt) to install and configure `VercelReceiver`. If you’re using v1, follow the [v2 migration guide](./packages/slack-bolt/MIGRATION.md).
+
+Slack’s guides for Bolt for JavaScript:
 
 - [Bolt for JavaScript documentation](https://docs.slack.dev/tools/bolt-js/)
 - [Quickstart guide](https://docs.slack.dev/quickstart/)
