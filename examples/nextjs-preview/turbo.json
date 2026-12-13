@@ -13,6 +13,7 @@
         "GLOBAL_CONFIG",
         "SLACK_TRUSTED_SOURCES",
         "VERCEL_ENV",
+        "VERCEL_PROJECT_NAME",
         "VERCEL_URL"
       ],
       "inputs": [

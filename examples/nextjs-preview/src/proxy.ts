@@ -41,7 +41,7 @@ export async function proxy(request: Request) {
 
   try {
     const routes = await get("slackPreviews");
-    const url = previewUrl(routes, actor, process.env.VERCEL_URL ?? "");
+    const url = previewUrl(routes, actor);
     if (!url) return NextResponse.next();
 
     const headers = new Headers();

@@ -30,11 +30,7 @@ function isMap(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-export function previewUrl(
-  routes: unknown,
-  { teamId, userId }: SlackActor,
-  current: string,
-) {
+export function previewUrl(routes: unknown, { teamId, userId }: SlackActor) {
   if (!isMap(routes)) throw new Error("Invalid slackPreviews mapping");
   if (!Object.hasOwn(routes, teamId)) return;
 
@@ -52,19 +48,26 @@ export function previewUrl(
   const host = Object.hasOwn(users, userId) ? users[userId] : workspace.default;
   if (host === undefined || host === "production") return;
 
-  // Global Config is the operator-managed allowlist. Only the deployment hash
-  // may differ from VERCEL_URL, not the project prefix or the domain suffix.
-  const generated = /^([a-z0-9-]+)-[a-z0-9]{9}((?:-[a-z0-9-]+)?\.[a-z0-9.-]+)$/;
-  const source = generated.exec(current);
-  const target = typeof host === "string" && generated.exec(host);
+  // Global Config is the operator-managed allowlist. Guard against typos
+  // before forwarding a signed Slack body or a Trusted Sources credential.
+  const current = process.env.VERCEL_URL;
+  const suffix = current && deploymentSuffix(current);
   if (
-    !source ||
-    !target ||
+    !suffix ||
+    typeof host !== "string" ||
     host === current ||
-    source[1] !== target[1] ||
-    source[2] !== target[2]
+    deploymentSuffix(host) !== suffix
   ) {
     throw new Error("Expected a different deployment of this project");
   }
   return new URL(`https://${host}/api/slack/events`);
+}
+
+function deploymentSuffix(host: string) {
+  // The hash immediately follows the project name. The team slug can also
+  // contain nine-character segments, so don't search the whole hostname.
+  const project = process.env.VERCEL_PROJECT_NAME;
+  if (!project || !host.startsWith(`${project}-`)) return;
+  const rest = host.slice(project.length + 1);
+  return /^[a-z0-9]{9}((?:-[a-z0-9-]+)?\.[a-z0-9.-]+)$/.exec(rest)?.[1];
 }

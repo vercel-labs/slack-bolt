@@ -19,7 +19,11 @@ The [Bolt app](./src/bolt/app.ts) verifies the original Slack signature on the s
 
 ## Try it in Slack
 
-Run `/bolt-preview` in Slack. The private reply shows the current deployment, your workspace ID and your user ID. Use those IDs in Global Config. Copy the unique hostname of a trusted preview in this project, without `https://` or a path. The [hostname check](./src/routing.ts) expects the nine-character deployment hash, not a branch alias.
+Run `/bolt-preview` in Slack. The private reply shows the current deployment, your workspace ID and your user ID. Use those IDs in Global Config.
+
+Before adding a destination, run [`vercel inspect <deployment-id> --scope <team>`](https://vercel.com/docs/cli/inspect). Check that the project is yours, the target is Preview and the status is Ready. Copy the unique deployment hostname from the URL, without `https://` or a path. Don't use a branch alias.
+
+Global Config is the trusted list of destinations. The [hostname check](./src/routing.ts) catches mistakes, not deployment ownership. It uses [`VERCEL_PROJECT_NAME` and `VERCEL_URL`](https://vercel.com/docs/environment-variables/system-environment-variables) to allow only a different nine-character hash with the same project prefix and suffix. [Shortened URLs](https://vercel.com/docs/deployments/generated-urls#truncation) that omit part of the project name aren't supported.
 
 ### Preview for one user
 
