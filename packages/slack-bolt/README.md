@@ -82,11 +82,14 @@ For apps that support multiple workspaces, these receiver options configure [Bol
 
 | Option | Description |
 | --- | --- |
-| `clientId`, `clientSecret` | Your Slack app’s OAuth credentials. |
+| `clientId` | Identifies your Slack app during OAuth authorization. |
+| `clientSecret` | Authenticates your Slack app when Bolt exchanges the authorization code for an access token. |
 | `stateSecret` | Secret that Bolt’s default state store uses to sign the OAuth `state` parameter. |
 | `scopes` | Bot permissions the app requests during installation, such as `["commands"]`. |
 | `installationStore` | Persistent storage for each workspace’s installation and tokens. |
-| `installerOptions` | Installer settings, including `installPath` (default `/slack/install`) and `redirectUriPath` (default `/slack/oauth_redirect`). |
+| `installerOptions` | Configuration object for Bolt’s OAuth installer. |
+| `installerOptions.installPath` | Path where installation starts. Defaults to `/slack/install`. |
+| `installerOptions.redirectUriPath` | Path that handles the OAuth callback. Defaults to `/slack/oauth_redirect`. |
 | `redirectUri` | Optional callback URL. Its path must match an explicit `installerOptions.redirectUriPath`. |
 
 ## Examples
