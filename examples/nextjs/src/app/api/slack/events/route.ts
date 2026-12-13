@@ -1,3 +1,1 @@
-import { receiver } from "@/bolt/app";
-
-export const POST = receiver.POST;
+export { POST } from "@/bolt/app";

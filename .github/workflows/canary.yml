@@ -61,8 +61,8 @@ jobs:
           npm version "${NEXT_VERSION}-canary.${TIMESTAMP}.${SHORT_SHA}" --no-git-tag-version
           echo "Publishing @vercel/slack-bolt@$(node -p "require('./package.json').version")" >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Build
-        run: pnpm exec turbo run build --filter=@vercel/slack-bolt
+      - name: Build and verify the package
+        run: pnpm check:package
 
       - name: Publish canary
         working-directory: packages/slack-bolt

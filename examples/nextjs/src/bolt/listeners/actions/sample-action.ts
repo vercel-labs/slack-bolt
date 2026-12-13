@@ -12,11 +12,10 @@ const sampleActionCallback = async ({
 }: AllMiddlewareArgs & SlackActionMiddlewareArgs<BlockAction>) => {
   try {
     await ack();
+    if (!body.view) return;
     await client.views.update({
-      // oxlint-disable-next-line typescript/no-non-null-assertion -- view may be undefined, depending on the source of this action(did it come from an action within a conversation message or a modal?). take care!
-      view_id: body.view!.id,
-      // oxlint-disable-next-line typescript/no-non-null-assertion -- view may be undefined, depending on the source of this action(did it come from an action within a conversation message or a modal?). take care!
-      hash: body.view!.hash,
+      view_id: body.view.id,
+      hash: body.view.hash,
       view: {
         type: "modal",
         callback_id: "sample_view_id",

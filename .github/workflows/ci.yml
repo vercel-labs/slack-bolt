@@ -4,9 +4,11 @@ on:
   pull_request:
     branches:
       - master
+      - v2
   push:
     branches:
       - master
+      - v2
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -66,25 +68,16 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Pin @slack/bolt ${{ matrix.slack-bolt }}.x
+      # Use the lockfile for Bolt 5. Keep the app and receiver on the same
+      # Bolt 4 version so they share the App and HTTPReceiver types.
+      - name: Install minimum supported Bolt 4
+        if: matrix.slack-bolt == '4'
         run: |
-          pnpm --filter @vercel/slack-bolt add -D "@slack/bolt@^${{ matrix.slack-bolt }}"
-          pnpm --filter slack-bolt-with-next add "@slack/bolt@^${{ matrix.slack-bolt }}"
+          pnpm --filter @vercel/slack-bolt add -D -E @slack/bolt@4.7.3
+          pnpm --filter slack-bolt-with-next add -E @slack/bolt@4.7.3
 
-      - name: Setup example env
-        run: cp examples/nextjs/.env.example examples/nextjs/.env.local
-
-      - name: Lint
-        run: pnpm exec turbo run lint
-
-      - name: Typecheck
-        run: pnpm exec turbo run typecheck
-
-      - name: Test
-        run: pnpm exec turbo run test
-
-      - name: Build
-        run: pnpm exec turbo run build
-
-      - name: Check exported types
-        run: pnpm exec turbo run attw
+      - name: Check workspace and package
+        env:
+          SLACK_SIGNING_SECRET: placeholder
+          SLACK_BOT_TOKEN: xoxb-placeholder
+        run: pnpm exec turbo run lint typecheck test build attw

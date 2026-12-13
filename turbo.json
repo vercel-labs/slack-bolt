@@ -47,7 +47,7 @@
     "test": {
       "tags": ["ci"]
     },
-    "attw": {
+    "@vercel/slack-bolt#attw": {
       "dependsOn": ["build"],
       "tags": ["ci"]
     }
