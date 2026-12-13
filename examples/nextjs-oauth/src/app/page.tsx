@@ -1,26 +1,29 @@
+import Image from "next/image";
+
 export default function Home() {
   return (
     <main>
-      <header>
-        <strong>Slack Bolt with Next.js</strong>
-        <span>Multi-workspace OAuth</span>
-      </header>
-
-      <h1>/bolt-oauth</h1>
+      <Image
+        src="/vercel.svg"
+        alt="Vercel"
+        width={100}
+        height={20}
+        loading="eager"
+      />
+      <h1>Slack Bolt with OAuth</h1>
       <p>
-        Add the app to your workspace, then run this command in a Slack channel.
+        Run <code translate="no">/bolt-oauth</code> in Slack to get two replies,
+        10&nbsp;seconds apart.
       </p>
-      {/* oxlint-disable-next-line nextjs/no-html-link-for-pages -- Never prefetch the OAuth endpoint. */}
-      <a href="/api/slack/install">
-        Add to Slack <span aria-hidden="true">↗</span>
-      </a>
-
-      <dl>
-        <dt>Now</dt>
-        <dd>Bolt acknowledges the command immediately.</dd>
-        <dt>After 10s</dt>
-        <dd>The app sends a follow-up message in Slack.</dd>
-      </dl>
+      <div className="actions">
+        {/* oxlint-disable-next-line nextjs/no-html-link-for-pages -- Never prefetch the OAuth endpoint. */}
+        <a className="primary" href="/api/slack/install">
+          Add to Slack <span aria-hidden="true">↗</span>
+        </a>
+        <a href="https://github.com/vercel-labs/slack-bolt/tree/v2/examples/nextjs-oauth">
+          View source <span aria-hidden="true">↗</span>
+        </a>
+      </div>
     </main>
   );
 }
