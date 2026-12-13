@@ -5,7 +5,7 @@
   <a href="./LICENSE"><img alt="MIT license" src="https://img.shields.io/npm/l/@vercel/slack-bolt.svg?style=for-the-badge&labelColor=000000"></a>
 </div>
 
-A custom [receiver](https://docs.slack.dev/tools/bolt-js/concepts/receiver/) for deploying Slack [Bolt for JavaScript](https://docs.slack.dev/tools/bolt-js/) to Vercel.
+Run [Slack Bolt for JavaScript](https://docs.slack.dev/tools/bolt-js/) on Vercel Functions. `VercelReceiver` extends Bolt’s [HTTP receiver](https://docs.slack.dev/tools/bolt-js/concepts/receiver/) and uses Bolt’s defaults for acknowledgments and timeout responses. Vercel’s `waitUntil` keeps listeners running after `ack()`.
 
 ## Getting started
 

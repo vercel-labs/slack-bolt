@@ -2,7 +2,9 @@
 "@vercel/slack-bolt": major
 ---
 
-`VercelReceiver` now extends Bolt's `HTTPReceiver`. Export `receiver.POST` instead of `createHandler(app, receiver)`, or pass an unread Web request to `receiver.fetch`. Bolt handles signatures, parsing, acknowledgments and error responses; `waitUntil` keeps listeners running after the response.
+`VercelReceiver` now extends Bolt's `HTTPReceiver`. Export `receiver.POST` instead of `createHandler(app, receiver)`, or pass an unread Web request to `receiver.fetch`. Bolt handles signatures, parsing, acknowledgments and error responses. Vercel’s `waitUntil` keeps listeners running after the response.
+
+If a listener misses the acknowledgment deadline, Bolt’s default `unhandledRequestHandler` returns HTTP `404` instead of v1’s custom `408`. Replace `ackTimeoutMs` with `unhandledRequestTimeoutMillis` to change the timer. Supply your own `unhandledRequestHandler` to change the response.
 
 The `vercel-slack` CLI and `@vercel/slack-bolt/preview` export are removed. Remove `vercel-slack build` (including `--cleanup`) from build scripts. The package no longer provisions or cleans up Slack apps for preview branches.
 
