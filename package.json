@@ -14,7 +14,6 @@
     "changeset": "changeset",
     "version-packages": "changeset version",
     "check:package": "turbo run build typecheck test attw --filter=@vercel/slack-bolt",
-    "release": "pnpm check:package && changeset publish",
     "prepare": "husky"
   },
   "devDependencies": {
