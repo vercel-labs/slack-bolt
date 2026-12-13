@@ -94,4 +94,4 @@ For apps that support multiple workspaces, these receiver options configure [Bol
 
 ## Examples
 
-Next.js examples for [a single workspace](https://github.com/vercel-labs/slack-bolt/tree/v2/examples/nextjs) and [multiple workspaces with OAuth](https://github.com/vercel-labs/slack-bolt/tree/v2/examples/nextjs-oauth).
+Next.js examples for [a single workspace](https://github.com/vercel-labs/slack-bolt/tree/master/examples/nextjs) and [multiple workspaces with OAuth](https://github.com/vercel-labs/slack-bolt/tree/master/examples/nextjs-oauth).

@@ -62,6 +62,9 @@ export class VercelReceiver extends HTTPReceiver {
     const processEvent: App["processEvent"] = async (event) => {
       // With deferInitialization, share the first init across requests. Bolt
       // sets initialized before init resolves and resets it on failure.
+      // `initialized` is private to Bolt's App. If Bolt renames it, deferred
+      // apps stop initializing here: the consumer fixture in tests/consumer
+      // defers initialization so the compatibility matrix catches that.
       if (!initializing && app["initialized"] === false) {
         initializing = app.init().finally(() => {
           initializing = undefined;
