@@ -38,14 +38,18 @@ The remaining changes depend on what your app uses:
 
 ## Remove the preview build step
 
-The package no longer creates or deletes Slack apps for preview deployments. Remove `vercel-slack build` and its flags from your build command. For example, in `package.json`:
+In v2, the package no longer includes the `vercel-slack` CLI or the `preview()` API. Instead of creating a Slack app per preview branch, you can route requests through a proxy.
+
+Remove `vercel-slack build` and its flags from your build command. For example, in `package.json`:
 
 ```diff
 -"build": "vercel-slack build --cleanup && next build"
 +"build": "next build"
 ```
 
-If you called `preview()` directly, remove the call and the import from `@vercel/slack-bolt/preview`. To test a preview, configure a separate Slack app with the deployment’s URLs and add its credentials to the preview environment.
+If you called `preview()` directly, remove the call and the import from `@vercel/slack-bolt/preview`.
+
+The [Next.js preview example](../../examples/nextjs-preview) uses one Slack app with stable slash command and interactivity URLs on your production domain. Use Vercel Global Config to select a trusted preview for a workspace or an individual user. Next.js Proxy forwards matching requests and keeps the rest on Production. You can switch previews without redeploying or changing Slack’s URLs.
 
 ## Keep your OAuth URLs
 
