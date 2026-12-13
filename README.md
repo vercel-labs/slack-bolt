@@ -5,15 +5,19 @@
   <a href="./LICENSE"><img alt="MIT license" src="https://img.shields.io/npm/l/@vercel/slack-bolt.svg?style=for-the-badge&labelColor=000000"></a>
 </div>
 
-Use [`@vercel/slack-bolt`](./packages/slack-bolt) to run [Slack Bolt](https://docs.slack.dev/tools/bolt-js/) apps on Vercel.
+[`@vercel/slack-bolt`](./packages/slack-bolt) is a custom [receiver](https://docs.slack.dev/tools/bolt-js/concepts/receiver/) for running [Bolt for JavaScript](https://docs.slack.dev/tools/bolt-js/) apps on Vercel.
 
 ## Getting started
 
-Follow [Slack’s quickstart](https://docs.slack.dev/quickstart/) to run your first Bolt for JavaScript app locally.
+Read the [`@vercel/slack-bolt` documentation](./packages/slack-bolt) to install and configure `VercelReceiver`, or explore Slack’s guides for Bolt for JavaScript:
 
-## Next.js examples
+- [Bolt for JavaScript documentation](https://docs.slack.dev/tools/bolt-js/)
+- [Quickstart guide](https://docs.slack.dev/quickstart/)
+- [Deploying to Vercel](https://docs.slack.dev/tools/bolt-js/deployments/vercel/)
 
-Choose an example based on where you’ll install your app:
+## Examples
 
-- [Single workspace](./examples/nextjs): Use a bot token and signing secret.
-- [Multiple workspaces](./examples/nextjs-oauth): Let each workspace install your app with OAuth.
+Start from a Next.js example in this repository:
+
+- [Single workspace](./examples/nextjs): Bot token and signing secret setup
+- [Multiple workspaces](./examples/nextjs-oauth): OAuth setup for installing across workspaces
