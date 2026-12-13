@@ -1,0 +1,24 @@
+{
+  "display_information": {
+    "name": "Bolt Previews"
+  },
+  "features": {
+    "bot_user": { "display_name": "Bolt Previews" },
+    "slash_commands": [
+      {
+        "command": "/bolt-preview",
+        "description": "See which deployment handles your requests in this workspace",
+        "url": "https://example.com/api/slack/events"
+      }
+    ]
+  },
+  "oauth_config": {
+    "scopes": { "bot": ["commands"] }
+  },
+  "settings": {
+    "interactivity": {
+      "is_enabled": true,
+      "request_url": "https://example.com/api/slack/events"
+    }
+  }
+}

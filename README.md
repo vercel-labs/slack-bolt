@@ -23,3 +23,4 @@ Start from a Next.js example in this repository:
 
 - [Single workspace](./examples/nextjs): Bot token and signing secret setup
 - [Multiple workspaces](./examples/nextjs-oauth): OAuth setup for installing across workspaces
+- [Preview deployments](./examples/nextjs-preview): Route Slack requests by workspace and user with Next.js Proxy and Vercel Global Config
