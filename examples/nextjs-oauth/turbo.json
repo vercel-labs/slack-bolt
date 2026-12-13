@@ -14,6 +14,7 @@
       ]
     },
     "build": {
+      "dependsOn": ["$TURBO_EXTENDS$", "typecheck"],
       "outputs": [".next/**", "!.next/cache/**", "!.next/dev/**"],
       "env": [
         "SLACK_SIGNING_SECRET",
@@ -31,9 +32,6 @@
         ".env.production",
         ".env.production.local"
       ]
-    },
-    "typecheck": {
-      "dependsOn": ["^build", "build"]
     }
   }
 }
