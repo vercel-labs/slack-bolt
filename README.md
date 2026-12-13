@@ -5,7 +5,7 @@
   <a href="./LICENSE"><img alt="MIT license" src="https://img.shields.io/npm/l/@vercel/slack-bolt.svg?style=for-the-badge&labelColor=000000"></a>
 </div>
 
-Use [`@vercel/slack-bolt`](./packages/slack-bolt) to run [Slack Bolt](https://docs.slack.dev/tools/bolt-js/) apps on Vercel.
+A custom Bolt Receiver for deploying Bolt of Javascript to Vercel.
 
 ## Getting started
 
