@@ -5,7 +5,7 @@
   <a href="./LICENSE"><img alt="MIT license" src="https://img.shields.io/npm/l/@vercel/slack-bolt.svg?style=for-the-badge&labelColor=000000"></a>
 </div>
 
-Use [`@vercel/slack-bolt`](./packages/slack-bolt) to run [Slack Bolt](https://docs.slack.dev/tools/bolt-js/) apps on Vercel. `VercelReceiver` keeps your listeners running after you acknowledge a Slack request with `ack()`.
+Use [`@vercel/slack-bolt`](./packages/slack-bolt) to run [Slack Bolt](https://docs.slack.dev/tools/bolt-js/) apps on Vercel. `VercelReceiver` lets your app acknowledge Slack requests immediately and finish processing them in the background.
 
 ## Next.js examples
 
