@@ -1,18 +1,22 @@
 # Upgrade `@vercel/slack-bolt` from v1 to v2
 
-Keep your Bolt listeners and the URLs you registered with Slack. In v2, `VercelReceiver` handles requests directly.
+Keep your Bolt app, listeners and Slack URLs. Replace `createHandler()` with `receiver.POST` in your events route.
+
+If you use the **v1 Next.js starter**, also update [both OAuth routes](#keep-your-oauth-urls) and [the build command](#remove-the-preview-build-step). The [v2 single-workspace example](../../examples/nextjs) uses a bot token instead of OAuth.
 
 ## Install v2
 
-Use Node.js 22.19.0 or later. If you’re on `@slack/bolt` 4.x, use 4.7.3 or later. You can keep Bolt 5 as is.
+Use Node.js 22.19.0 or later and `@slack/bolt` `^4.7.3` or `^5.0.0`. Upgrade the receiver:
 
 ```bash
 pnpm add @vercel/slack-bolt@2
 ```
 
+Both `import` and `require()` still work. Use the package name instead of paths under `dist/`.
+
 ## Update your events route
 
-Replace `createHandler(app, receiver)` with `receiver.POST`. For example, in a Next.js route:
+Replace `createHandler(app, receiver)` or `receiver.toHandler()` with `receiver.POST`. In the v1 starter, edit `src/app/api/slack/events/route.ts`:
 
 ```diff
 -import { createHandler } from "@vercel/slack-bolt";
@@ -23,39 +27,19 @@ Replace `createHandler(app, receiver)` with `receiver.POST`. For example, in a N
 +export const POST = receiver.POST;
 ```
 
-`receiver.POST` also replaces `receiver.toHandler()`. With `deferInitialization: true`, the receiver calls `app.init()` on the first event.
+Keep your app setup in `@/bolt/app`. Pass the same receiver to `new App()` and register your listeners. Bolt calls `receiver.init(app)` for you. With `deferInitialization: true`, the receiver calls `app.init()` on the first event.
 
-For other frameworks, pass the original Web `Request` to `receiver.fetch(request)` before reading the body.
+In other frameworks, return `receiver.fetch(request)` with the original unread, unlocked Web `Request`. In a standalone Vercel Function, use `export default { fetch: receiver.fetch };`.
 
-If your app uses a bot token and the [default receiver setup](../../examples/nextjs), the route is the only code change. After deploying, try an existing Slack command and check that you get the same reply.
+`POST` and `GET` are aliases for `fetch`. Use them only on Slack routes: the receiver treats every `POST` as a Slack request regardless of path.
 
-The remaining changes depend on what your app uses:
-
-- [Preview deployments](#remove-the-preview-build-step)
-- [OAuth for multiple workspaces](#keep-your-oauth-urls)
-- [Custom receiver options](#update-custom-receiver-options)
-- [TypeScript types](#replace-removed-types)
-
-## Remove the preview build step
-
-In v2, the package no longer includes the `vercel-slack` CLI or the `preview()` API. Instead of creating a Slack app per preview branch, you can route requests through a proxy.
-
-Remove `vercel-slack build` and its flags from your build command. For example, in `package.json`:
-
-```diff
--"build": "vercel-slack build --cleanup && next build"
-+"build": "next build"
-```
-
-If you called `preview()` directly, remove the call and the import from `@vercel/slack-bolt/preview`.
-
-The [Next.js preview example](../../examples/nextjs-preview) uses one Slack app with stable slash command and interactivity URLs on your production domain. Use Vercel Global Config to select a trusted preview for a workspace or an individual user. Next.js Proxy forwards matching requests and keeps the rest on Production. You can switch previews without redeploying or changing Slack’s URLs.
+Check [retry and response changes](#check-request-and-response-assumptions) and [removed types](#replace-removed-types). If you use a bot token without [custom options](#update-custom-receiver-options) or a preview build step, [verify the upgrade](#verify-the-upgrade).
 
 ## Keep your OAuth URLs
 
-In v2, `receiver.GET` handles both OAuth routes. Bolt uses the request path to decide whether to start or finish an installation.
+Only `SLACK_SIGNING_SECRET` still loads automatically. Check your OAuth environment variables and pass them to `VercelReceiver`, not `App`. Keep your custom `installerOptions.stateStore` instead of `stateSecret` if you use one.
 
-Pass your OAuth credentials and route paths to `VercelReceiver`. Only `SLACK_SIGNING_SECRET` still loads automatically. Keep your existing installation store.
+Add your existing install and callback paths to `installerOptions` without replacing other settings. In the v1 starter, edit `src/bolt/app.ts`:
 
 ```diff
  const receiver = new VercelReceiver({
@@ -71,9 +55,7 @@ Pass your OAuth credentials and route paths to `VercelReceiver`. Only `SLACK_SIG
  });
 ```
 
-Use your existing routes for both paths. For example, if Slack redirects to `https://example.com/api/slack/oauth-redirect`, set `redirectUriPath` to `/api/slack/oauth-redirect`.
-
-Replace `receiver.handleInstall` in the install route and `receiver.handleCallback` in the callback route. For fixed scopes, both route files export the same handler:
+Replace `receiver.handleInstall` and `receiver.handleCallback` with `receiver.GET`. Both route files now contain:
 
 ```typescript
 import { receiver } from "@/bolt/app";
@@ -81,33 +63,57 @@ import { receiver } from "@/bolt/app";
 export const GET = receiver.GET;
 ```
 
-If you passed a function to `scopes`, move it to the install route. For example, use a workspace feature flag to choose between two receivers with different `scopes` arrays. Call `receiver.GET(request)` on the selected receiver. Share the OAuth credentials, state secret and installation store so both can use the same callback with state verification enabled.
+If either route returns `404`, check OAuth credentials and exact paths, including trailing slashes. Bolt defaults to `/slack/install` and `/slack/oauth_redirect`. If you set `redirectUri`, Bolt also requires an explicit `installerOptions.redirectUriPath` matching that URL’s path.
 
-Existing installations need [Slack OAuth approval](https://docs.slack.dev/authentication/installing-with-oauth/#appending-scopes) for additional scopes. Turning off the flag doesn’t revoke permissions already granted.
+Use the same HTTPS host for both routes. Preserve cookies and the callback query string. Let the installer authorize requests without adding `token` or `authorize` to `App`.
 
-To test the upgrade, open your install URL and install the app in a test workspace. Run a command to confirm the app can read the saved installation. See the [Next.js OAuth example](../../examples/nextjs-oauth).
+Keep your manifest, persistent `installationStore`, records and encryption keys. The [Next.js OAuth example](../../examples/nextjs-oauth) uses different Redis keys and a record format incompatible with the v1 starter.
+
+### Choose scopes per installation
+
+If you passed a function to `scopes`, move it to the install route. Select a receiver with the appropriate `scopes` array and return `receiver.GET(request)`. For a shared callback, keep state verification enabled. Share credentials, state secret or store, cookie settings and installation store across receivers.
+
+Additional scopes require [Slack OAuth approval](https://docs.slack.dev/authentication/installing-with-oauth/#appending_scopes). Removing scopes from the array doesn’t revoke existing permissions.
+
+## Remove the preview build step
+
+Remove `vercel-slack build` and its flags from scripts, build jobs and Vercel’s **Build Command**. Keep the framework build:
+
+```diff
+-"build": "vercel-slack build --cleanup && next build"
++"build": "next build"
+```
+
+Remove `preview()`, code that uses its result and all `@vercel/slack-bolt/preview` imports, including `PreviewParams` and `PreviewResult`.
+
+V2 no longer creates or deletes Slack apps per branch. Don’t run v1’s `--cleanup` to remove them: the build can still create apps. Instead:
+
+1. Check Slack apps and Vercel branch overrides separately. An app can remain after v1 removes its `SLACK_APP_ID`. Confirm the URLs of the app you’ll keep and replace stale overrides.
+2. After [verification](#verify-the-upgrade), retire only unused branch apps, installations and overrides. Revoke only unused tokens and protection bypasses dedicated to the old build.
+
+The [Next.js preview example](../../examples/nextjs-preview) uses one test app with stable Production URLs. Its proxy verifies signatures and routes slash commands and `block_actions`, not Events API or OAuth requests. Switch previews by user or workspace in Vercel Global Config without redeploying. Restrict config writes and share `SLACK_SIGNING_SECRET` only with trusted previews.
 
 ## Update custom receiver options
 
-In v2, `VercelReceiver` inherits acknowledgment and error handling from Bolt’s `HTTPReceiver`. The default timing hasn’t changed: `ack()` sends the response immediately, and Vercel’s `waitUntil` keeps the listener running.
-
-Check which [receiver options](./README.md#vercelreceiveroptions) and methods your app uses:
+`VercelReceiver` now extends Bolt’s `HTTPReceiver`. Check your [receiver options](./README.md#vercelreceiveroptions) and methods:
 
 | v1 | What to change in v2 |
 | --- | --- |
-| `await receiver.start()` | Use `receiver.fetch` as the handler. In v2, `start()` starts an HTTP server. |
-| `receiver.stop()` | Remove this call from your Vercel Function. Vercel manages the server. |
-| `ackTimeoutMs` | Rename it to `unhandledRequestTimeoutMillis`. This option controls how long Bolt waits, not the [timeout response](#customize-the-acknowledgment-timeout-response). |
-| `customPropertiesExtractor(request, body)` | The only argument is a Node.js request. Use `request.headers["x-request-id"]` for headers and `request.rawBody` for the original bytes. |
-| `beforeProcess` | Use `app.use()` to access the verified, parsed `body` before listeners run. To forward a request or return a custom `Response` before Bolt runs, verify Slack’s signature in your route or [proxy](../../examples/nextjs-preview/src/proxy.ts) first. |
-| `receiver.getLogger()` | Pass a `logger` to `VercelReceiver` and use the same logger in your app. |
-| `receiver.handleError()` | Use `processEventErrorHandler` for errors from `app.processEvent()`. |
+| `await receiver.start()` | Use `receiver.fetch` as the handler. `start()` now starts an HTTP server. |
+| `receiver.stop()` | Remove it, `app.start()` and `app.stop()` from Vercel Functions. Vercel manages the server. |
+| `ackTimeoutMs` | Rename it to `unhandledRequestTimeoutMillis`. This changes the timer, not the [timeout response](#customize-the-acknowledgment-timeout-response). |
+| `customPropertiesExtractor(request, body)` | The only argument is a buffered Node.js request. Use `request.headers["x-request-id"]` and `request.rawBody`. Keep the extractor synchronous and catch errors inside it. Neither the route nor `processEventErrorHandler` catches them. |
+| `beforeProcess` | Read `body` in `app.use()` after authorization, then call `await next()`. Bolt acknowledges ordinary Events API requests before middleware runs. To forward or respond earlier, verify Slack’s signature in your route or [proxy](../../examples/nextjs-preview/src/proxy.ts) first. Forward the original signed body unchanged. |
+| `receiver.getLogger()` | Pass your own `logger`, keep a reference and set its level directly. |
+| `receiver.handleError()` | Catch route errors locally. Use an async `processEventErrorHandler` for `app.processEvent()` rejections. If `!response.headersSent`, end the Node.js response and return `true` when handled. |
 
 ### Customize the acknowledgment timeout response
 
-In v1, the receiver returned HTTP `408` when a listener missed the acknowledgment deadline. In v2, Bolt’s default `unhandledRequestHandler` returns HTTP `404` if the response hasn’t started. This `404` comes from Bolt, not from a missing Vercel route.
+By default, `ack()` sends the response immediately and Vercel’s `waitUntil` keeps listeners running. To wait for listeners to finish, set `processBeforeResponse: true` on `VercelReceiver`.
 
-If your app relies on the `408` status, override the handler on the receiver:
+Bolt’s timer includes deferred initialization. It defaults to 3001 ms except for `function_executed` events, which use a fixed 5001 ms timer. Changing the timer doesn’t extend Slack’s deadline.
+
+If a listener misses `ack()` and the response hasn’t started, Bolt returns an empty `404`. To keep v1’s `408` status, add this handler:
 
 ```typescript
 const receiver = new VercelReceiver({
@@ -117,13 +123,31 @@ const receiver = new VercelReceiver({
 });
 ```
 
+### Check request and response assumptions
+
+Update listeners and tests that depend on v1 defaults:
+
+- **Retries**: Missing retry headers now yield `undefined`. Use `context.retryNum ?? 0` and `context.retryReason ?? ""` for v1 behavior.
+- **Forms**: Repeated fields now produce arrays instead of the last value.
+- **Acknowledgments**: `ack()` and `ack("ok")` no longer set `Content-Type`. Pass an object for JSON.
+- **Errors**: Check status before parsing JSON. Invalid signatures (`401`) and malformed bodies (`400`) return empty responses instead of `{ error, type }`. Before `ack()`, event failures can return `500` or, for authorization errors, `401`.
+- **Body size**: Bolt 5.2.0 defaults to 4 MiB and returns `413` for larger requests. Check your Bolt version before setting `bodyLimit`.
+
 ## Replace removed types
 
-If you imported these types from `@vercel/slack-bolt`, update the references in your app:
+Keep `VercelReceiver` and `VercelReceiverOptions` imports from `@vercel/slack-bolt`. Replace these types:
 
 | v1 | v2 |
 | --- | --- |
 | `VercelHandler` | `typeof receiver.fetch` |
 | `VercelInstallerOptions` | `NonNullable<VercelReceiverOptions["installerOptions"]>` |
-| `BeforeProcessFn` | Let `app.use()` infer the types for your function. |
-| `ScopesResolver` | Resolve scopes in the [install route](#keep-your-oauth-urls) and pass a `string[]` to `VercelReceiver`. |
+| `BeforeProcessFn` | Let `app.use()` infer the middleware types. |
+| `ScopesResolver` | Resolve scopes in the [install route](#choose-scopes-per-installation) and pass a `string[]` to `VercelReceiver`. |
+
+## Verify the upgrade
+
+Typecheck and build your app. Slack’s URL verification doesn’t initialize a deferred app, so test a real listener:
+
+1. **Before reinstalling**, run a command in an existing workspace. The v1 starter’s `/sample-command` should reply “Responding to the sample command!”
+2. For OAuth, open the install URL. Expect an **Add to Slack** page or a redirect with `directInstall: true`. Install in a test workspace and run the command there to verify the saved installation.
+3. For the preview example, map one user to a trusted preview. Run `/bolt-preview` and confirm another unmapped user still reaches Production.
