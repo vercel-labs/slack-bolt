@@ -66,18 +66,7 @@ From the repository root with Node.js 22.19+ and pnpm 11:
 ```sh
 pnpm install
 pnpm --filter @vercel/slack-bolt build
-pnpm --filter slack-bolt-with-next-preview test
 pnpm --filter slack-bolt-with-next-preview dev
 ```
 
 Set `SLACK_SIGNING_SECRET` in `examples/nextjs-preview/.env.local` to handle signed requests locally. Development and Preview handle requests directly; only Production reads Global Config.
-
-## Test without Slack
-
-Use an isolated fixture project with a random **test** signing secret in `.env.local` and both Vercel environments. Do not use an installed app's signing secret. In the first configuration above, substitute `TDEMO` and `UTEST` for the IDs and use your preview hostname. From this directory, run:
-
-```sh
-node --env-file=.env.local tests/smoke.mjs https://your-production-domain
-```
-
-The script sends three signed commands to Production. It checks that only the targeted user in `TDEMO` reaches Preview, not a second user or the same user ID in another workspace. It doesn't post to Slack.

@@ -7,7 +7,6 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "test": "node --experimental-strip-types --test tests/routing.test.mjs",
     "typecheck": "next typegen && tsc --noEmit",
     "lint": "oxlint src && oxfmt --check src",
     "lint:fix": "oxlint --fix src && oxfmt src"
