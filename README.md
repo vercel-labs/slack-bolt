@@ -1,19 +1,15 @@
-# slack-bolt
+<div align="center">
+  <h1>Slack Bolt for Vercel</h1>
+  <a href="https://vercel.com"><img alt="Made by Vercel" src="https://img.shields.io/badge/MADE%20BY%20Vercel-000000.svg?style=for-the-badge&logo=Vercel&labelColor=000"></a>
+  <a href="https://www.npmjs.com/package/@vercel/slack-bolt"><img alt="npm version" src="https://img.shields.io/npm/v/@vercel/slack-bolt.svg?style=for-the-badge&labelColor=000000"></a>
+  <a href="./LICENSE"><img alt="MIT license" src="https://img.shields.io/npm/l/@vercel/slack-bolt.svg?style=for-the-badge&labelColor=000000"></a>
+</div>
 
-Monorepo for [`@vercel/slack-bolt`](https://www.npmjs.com/package/@vercel/slack-bolt) — a custom [Slack Bolt](https://slack.dev/bolt-js/) receiver built for Vercel's [Fluid Compute](https://vercel.com/docs/fluid-compute).
+Use [`@vercel/slack-bolt`](./packages/slack-bolt) to run [Slack Bolt](https://docs.slack.dev/tools/bolt-js/) apps on Vercel. `VercelReceiver` keeps your listeners running after you acknowledge a Slack request with `ack()`.
 
-## Packages
+## Next.js examples
 
-| Package | Description |
-| --- | --- |
-| [`@vercel/slack-bolt`](./packages/slack-bolt) | Core library and CLI |
+Choose an example based on where you’ll install your app:
 
-## Examples
-
-| Example | Description |
-| --- | --- |
-| [`slack-bolt-with-next`](./examples/nextjs) | Next.js starter template |
-
-## Contributing
-
-Contributions are welcome! Please feel free to submit a Pull Request.
+- [Single workspace](./examples/nextjs): Use a bot token and signing secret.
+- [Multiple workspaces](./examples/nextjs-oauth): Let each workspace install your app with OAuth.
