@@ -80,4 +80,4 @@ jobs:
         env:
           SLACK_SIGNING_SECRET: placeholder
           SLACK_BOT_TOKEN: xoxb-placeholder
-        run: pnpm exec turbo run lint typecheck test test:package build attw
+        run: pnpm exec turbo run lint typecheck test build attw

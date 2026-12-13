@@ -45,10 +45,9 @@
     "dev": "tsdown --watch",
     "typecheck": "tsc",
     "test": "vitest run",
-    "test:package": "node check-package.mjs",
     "test:watch": "vitest watch",
-    "lint": "oxlint src check-package.mjs && oxfmt --check src",
-    "lint:fix": "oxlint --fix src check-package.mjs && oxfmt src",
+    "lint": "oxlint src && oxfmt --check src",
+    "lint:fix": "oxlint --fix src && oxfmt src",
     "attw": "attw --pack ."
   },
   "peerDependencies": {

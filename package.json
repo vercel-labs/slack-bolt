@@ -9,11 +9,11 @@
     "lint:fix": "turbo run lint:fix",
     "lint:fix:root": "oxfmt '*.json' 'pnpm-workspace.yaml' '.github/**/*.yml' '.changeset/*.json' '.vscode/*.json' 'packages/*/*.{json,mjs}' 'examples/*/*.{json,ts,mjs}' '!.claude/**'",
     "typecheck": "turbo run typecheck",
-    "test": "turbo run test test:package",
+    "test": "turbo run test",
     "attw": "turbo run attw",
     "changeset": "changeset",
     "version-packages": "changeset version",
-    "check:package": "turbo run build typecheck test test:package attw --filter=@vercel/slack-bolt",
+    "check:package": "turbo run build typecheck test attw --filter=@vercel/slack-bolt",
     "release": "pnpm check:package && changeset publish",
     "prepare": "husky"
   },

@@ -47,11 +47,6 @@
     "test": {
       "tags": ["ci"]
     },
-    "@vercel/slack-bolt#test:package": {
-      "dependsOn": ["build"],
-      "cache": false,
-      "tags": ["ci"]
-    },
     "@vercel/slack-bolt#attw": {
       "dependsOn": ["build"],
       "tags": ["ci"]

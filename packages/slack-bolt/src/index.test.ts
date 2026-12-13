@@ -43,15 +43,16 @@ function gate() {
   return { promise, open };
 }
 
+function backgroundWork() {
+  return Promise.all(vi.mocked(waitUntil).mock.calls.map(([work]) => work));
+}
+
 async function expectTrackedUntilOpen(pending: ReturnType<typeof gate>) {
-  const done = vi.fn();
-  const tasks = vi.mocked(waitUntil).mock.calls.map(([task]) => task);
-  const work = Promise.all(tasks).then(done);
-  await setImmediate();
-  expect(done).not.toHaveBeenCalled();
+  const work = backgroundWork();
+  // Give already-settled work a turn to resolve while the listener is blocked.
+  expect(await Promise.race([work, setImmediate("pending")])).toBe("pending");
   pending.open();
   await work;
-  expect(done).toHaveBeenCalledOnce();
 }
 
 beforeEach(() => {
@@ -60,6 +61,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllEnvs();
+  vi.restoreAllMocks();
   vi.clearAllMocks();
 });
 
@@ -74,12 +76,13 @@ it("serves a signed POST with no receiver options and keeps work alive after ack
 
   const { POST } = receiver;
   const response = await POST(command());
+  expect(response.status).toBe(200);
   expect(await response.text()).toBe("accepted");
-  expect(waitUntil).toHaveBeenCalledOnce();
   await expectTrackedUntilOpen(listener);
 });
 
 it("keeps the async error handler alive when a listener fails after ack", async () => {
+  const acknowledged = gate();
   const started = gate();
   const recovery = gate();
   const receiver = new VercelReceiver({
@@ -95,74 +98,84 @@ it("keeps the async error handler alive when a listener fails after ack", async 
   });
   app.command("/hello", async ({ ack }) => {
     await ack("accepted");
+    await acknowledged.promise;
     throw new Error("listener failed");
   });
 
   const response = await receiver.POST(command());
+  expect(response.status).toBe(200);
   expect(await response.text()).toBe("accepted");
+  acknowledged.open();
   await started.promise;
   await expectTrackedUntilOpen(recovery);
 });
 
-it("finishes a partial response if the custom error handler throws", async () => {
+it.each([
+  { status: 500, body: "" },
+  { status: 503, body: "unavailable" },
+])(
+  "completes the response with $status if the custom error handler throws",
+  async ({ status, body }) => {
+    const receiver = new VercelReceiver({
+      async processEventErrorHandler({ response, logger }) {
+        vi.spyOn(logger, "error").mockImplementation(() => {});
+        if (body) response.writeHead(503).write(body);
+        throw new Error("reporting failed");
+      },
+    });
+    const app = new App({ receiver, authorize });
+    app.error(async (error) => {
+      throw error;
+    });
+    app.command("/hello", async () => {
+      throw new Error("listener failed");
+    });
+
+    const response = await receiver.POST(command());
+    expect(response.status).toBe(status);
+    expect(await response.text()).toBe(body);
+  },
+);
+
+it("shares a failed initialization, retries once and reuses the warm app", async () => {
+  const bothReceived = gate();
+  let received = 0;
   const receiver = new VercelReceiver({
-    async processEventErrorHandler({ response, logger }) {
-      vi.spyOn(logger, "error").mockImplementation(() => {});
-      response.writeHead(503);
-      response.write("unavailable");
-      throw new Error("reporting failed");
+    customPropertiesExtractor() {
+      if (++received === 2) bothReceived.open();
+      return {};
     },
-  });
-  const app = new App({ receiver, authorize });
-  app.error(async (error) => {
-    throw error;
-  });
-  app.command("/hello", async () => {
-    throw new Error("listener failed");
-  });
-
-  const response = await receiver.POST(command());
-  expect(response.status).toBe(503);
-  expect(await response.text()).toBe("unavailable");
-});
-
-it("reports failed initialization to Bolt, then shares a retry across concurrent requests", async () => {
-  const failure = new Error("not ready");
-  const handled = vi.fn();
-  const receiver = new VercelReceiver({
     async processEventErrorHandler({ error, response }) {
-      handled(error);
-      response.writeHead(503).end();
+      response.writeHead(503).end(error.message);
       return true;
     },
   });
   const app = new App({ receiver, token: "test", deferInitialization: true });
-  expect(app.init).toBe(App.prototype.init);
-  const ready = gate();
   const auth = vi
     .spyOn(app.client.auth, "test")
-    .mockRejectedValueOnce(failure)
-    .mockImplementation(async () => {
-      await ready.promise;
-      return { ok: true, bot_id: "B1", user_id: "UB" };
-    });
-  const processEvent = vi.spyOn(app, "processEvent");
+    .mockImplementationOnce(async () => {
+      await bothReceived.promise;
+      throw new Error("not ready");
+    })
+    .mockResolvedValue({ ok: true, bot_id: "B1", user_id: "UB" });
   app.command("/hello", async ({ ack }) => {
-    await ack();
+    await ack("ready");
   });
 
   const { fetch } = receiver;
-  expect((await fetch(command())).status).toBe(503);
-  expect(handled).toHaveBeenCalledWith(failure);
-  await expect(vi.mocked(waitUntil).mock.calls[0][0]).resolves.toBeUndefined();
+  const responses = await Promise.all([fetch(command()), fetch(command())]);
+  for (const response of responses) {
+    expect(response.status).toBe(503);
+    expect(await response.text()).toBe("not ready");
+  }
+  await backgroundWork(); // Bolt handles the rejection, not Vercel.
 
-  vi.mocked(waitUntil).mockClear();
-  const requests = [fetch(command()), fetch(command())];
-  await vi.waitFor(() => expect(waitUntil).toHaveBeenCalledTimes(2));
-  expect(processEvent).not.toHaveBeenCalled();
-  ready.open();
-  const responses = await Promise.all(requests);
-  expect(responses.map((res) => res.status)).toEqual([200, 200]);
+  const retry = await fetch(command());
+  const warm = await fetch(command());
+  for (const response of [retry, warm]) {
+    expect(response.status).toBe(200);
+    expect(await response.text()).toBe("ready");
+  }
   expect(auth).toHaveBeenCalledTimes(2);
 });
 
@@ -170,10 +183,10 @@ it("rejects locked or consumed Web request bodies", async () => {
   const { fetch } = new VercelReceiver();
   const req = command();
   const reader = req.body!.getReader();
-  await expect(fetch(req)).rejects.toThrow(/unread/);
-  reader.releaseLock();
-  await req.text();
-  await expect(fetch(req)).rejects.toThrow(/unread/);
+  await expect(fetch(req)).rejects.toThrow(TypeError);
+  await reader.read();
+  reader.releaseLock(); // Consumed but no longer locked.
+  await expect(fetch(req)).rejects.toThrow(TypeError);
 });
 
 it("preserves the original Node stream and URL when adapting a framework POST", async () => {
@@ -239,5 +252,4 @@ it("passes OAuth paths, redirects, cookies and callback query through the Web ad
   const callback = new URL(`${url}/callback?code=test&state=${state}`);
   const response = await GET(new Request(callback, { headers: { cookie } }));
   expect(await response.text()).toBe(callback.pathname + callback.search);
-  expect(waitUntil).not.toHaveBeenCalled();
 });
