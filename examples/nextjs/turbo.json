@@ -1,5 +1,5 @@
 {
-  "$schema": "https://turborepo.dev/schema.v2.json",
+  "$schema": "../../node_modules/turbo/schema.json",
   "extends": ["//"],
   "tasks": {
     "dev": {
@@ -10,7 +10,7 @@
       "outputs": [".next/**", "!.next/cache/**", "!.next/dev/**"],
       "env": ["SLACK_SIGNING_SECRET", "SLACK_BOT_TOKEN"],
       "inputs": [
-        "$TURBO_DEFAULT$",
+        "$TURBO_EXTENDS$",
         ".env",
         ".env.local",
         ".env.production",

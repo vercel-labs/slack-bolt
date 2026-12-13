@@ -42,7 +42,7 @@
   },
   "scripts": {
     "build": "tsdown",
-    "dev": "tsdown --watch",
+    "dev": "tsdown --watch --no-clean",
     "typecheck": "tsc",
     "test": "vitest run --coverage --coverage.reporter=text",
     "test:watch": "vitest watch",
