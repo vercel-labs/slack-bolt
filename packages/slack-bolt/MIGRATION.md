@@ -89,17 +89,33 @@ To test the upgrade, open your install URL and install the app in a test workspa
 
 ## Update custom receiver options
 
-Bolt now parses requests and sends error responses. Check which [receiver options](./README.md#vercelreceiveroptions) and methods your app uses:
+In v2, `VercelReceiver` inherits acknowledgment and error handling from Bolt’s `HTTPReceiver`. The default timing hasn’t changed: `ack()` sends the response immediately, and Vercel’s `waitUntil` keeps the listener running.
+
+Check which [receiver options](./README.md#vercelreceiveroptions) and methods your app uses:
 
 | v1 | What to change in v2 |
 | --- | --- |
 | `await receiver.start()` | Use `receiver.fetch` as the handler. In v2, `start()` starts an HTTP server. |
 | `receiver.stop()` | Remove this call from your Vercel Function. Vercel manages the server. |
-| `ackTimeoutMs` | Rename it to `unhandledRequestTimeoutMillis`. The default timeout response changes from `408` to `404`. Use `unhandledRequestHandler` to customize it. |
+| `ackTimeoutMs` | Rename it to `unhandledRequestTimeoutMillis`. This option controls how long Bolt waits, not the [timeout response](#customize-the-acknowledgment-timeout-response). |
 | `customPropertiesExtractor(request, body)` | The only argument is a Node.js request. Use `request.headers["x-request-id"]` for headers and `request.rawBody` for the original bytes. |
 | `beforeProcess` | Use `app.use()` to access the verified, parsed `body` before listeners run. To forward a request or return a custom `Response` before Bolt runs, verify Slack’s signature in your route or [proxy](../../examples/nextjs-preview/src/proxy.ts) first. |
 | `receiver.getLogger()` | Pass a `logger` to `VercelReceiver` and use the same logger in your app. |
 | `receiver.handleError()` | Use `processEventErrorHandler` for errors from `app.processEvent()`. |
+
+### Customize the acknowledgment timeout response
+
+In v1, the receiver returned HTTP `408` when a listener missed the acknowledgment deadline. In v2, Bolt’s default `unhandledRequestHandler` returns HTTP `404` if the response hasn’t started. This `404` comes from Bolt, not from a missing Vercel route.
+
+If your app relies on the `408` status, override the handler on the receiver:
+
+```typescript
+const receiver = new VercelReceiver({
+  unhandledRequestHandler({ response }) {
+    if (!response.headersSent) response.writeHead(408).end();
+  },
+});
+```
 
 ## Replace removed types
 

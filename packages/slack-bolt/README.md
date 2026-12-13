@@ -17,7 +17,7 @@ pnpm add @slack/bolt @vercel/slack-bolt
 
 ### `VercelReceiver`
 
-`VercelReceiver` extends Bolt’s `HTTPReceiver`. It verifies incoming Slack requests and passes them to your Bolt app. The receiver uses [`waitUntil`](https://vercel.com/docs/functions/functions-api-reference/vercel-functions-package#waituntil) to keep listeners running after `ack()`, up to the function’s duration limit.
+`VercelReceiver` extends Bolt’s `HTTPReceiver`. Bolt verifies Slack requests, parses their bodies and handles acknowledgments and errors. `VercelReceiver` adapts Web requests to Bolt and uses Vercel’s [`waitUntil`](https://vercel.com/docs/functions/functions-api-reference/vercel-functions-package#waituntil) to keep listeners running after `ack()`, up to the function’s duration limit.
 
 This Next.js route acknowledges the `/hello` command, then sends a reply:
 
@@ -61,20 +61,20 @@ export default { fetch: receiver.fetch };
 
 ### `VercelReceiverOptions`
 
-`VercelReceiverOptions` defines the optional argument to `new VercelReceiver()`.
+Pass these options to `new VercelReceiver()`, not `new App()`. Bolt’s `HTTPReceiver` sets the acknowledgment and timeout defaults. Its acknowledgment timer is separate from the Vercel Function’s duration limit.
 
 | Option | Description |
 | --- | --- |
 | `signingSecret` | Slack signing secret. Defaults to `process.env.SLACK_SIGNING_SECRET`. |
 | `signatureVerification` | Whether Bolt verifies request signatures. Defaults to `true`. |
-| `processBeforeResponse` | When `true`, Bolt waits for listeners to finish before responding. By default, Bolt responds on `ack()`. |
+| `processBeforeResponse` | Bolt defaults to `false` and responds on `ack()`. Set it to `true` to wait for listeners to finish before responding. |
 | `bodyLimit` | Maximum request body size in bytes or as a string such as `"1mb"`. |
 | `logger` | Logger for receiver diagnostics. |
 | `logLevel` | Minimum log level for the built-in logger. |
 | `customPropertiesExtractor` | Function that reads the buffered Node.js request and returns properties for the listener’s `context`. |
 | `processEventErrorHandler` | Handles errors from `app.processEvent()`. The receiver tracks this handler with `waitUntil`. |
-| `unhandledRequestTimeoutMillis` | Time in milliseconds before Bolt calls `unhandledRequestHandler`. Defaults to `3001`. |
-| `unhandledRequestHandler` | Handles requests that exceed the acknowledgment timeout. |
+| `unhandledRequestTimeoutMillis` | Bolt waits `3001` ms by default for an acknowledgment. It uses a separate `5001` ms timer for `function_executed` events. |
+| `unhandledRequestHandler` | If the request remains unacknowledged and no response has started, Bolt’s default handler logs an error and returns HTTP `404`. Supply your own handler to change the response. |
 
 ### OAuth options
 
