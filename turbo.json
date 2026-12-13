@@ -3,33 +3,39 @@
   "ui": "tui",
   "tasks": {
     "build": {
+      "description": "Build the library and examples for production",
       "dependsOn": ["^build"],
-      "outputs": ["dist/**"],
+      "inputs": ["$TURBO_DEFAULT$", "!*.md"],
       "tags": ["ci"]
     },
     "dev": {
+      "description": "Watch the library and run the example dev servers",
       "dependsOn": ["^build"],
       "cache": false,
       "persistent": true
     },
     "typecheck": {
+      "description": "Check TypeScript against built workspace dependencies",
       "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", "!*.md"],
       "tags": ["ci"]
     },
     "lint": {
-      "dependsOn": ["//#lint:root"],
+      "description": "Lint and check formatting in workspace source directories",
       "inputs": [
         "$TURBO_DEFAULT$",
+        "!*.md",
         "$TURBO_ROOT$/.oxlintrc.json",
         "$TURBO_ROOT$/.oxfmtrc.json"
       ],
       "tags": ["ci"]
     },
     "lint:fix": {
-      "dependsOn": ["//#format:root"],
+      "description": "Fix lint and formatting issues in workspace source directories",
       "cache": false
     },
     "//#lint:root": {
+      "description": "Check formatting of repo configuration and the consumer fixture",
       "inputs": [
         "*.json",
         "!skills-lock.json",
@@ -41,16 +47,17 @@
         "packages/*/*.{json,mjs}",
         "examples/*/*.{json,ts,mjs}",
         "!examples/*/next-env.d.ts"
-      ]
+      ],
+      "tags": ["ci"]
     },
     "//#format:root": {
+      "description": "Format repo configuration and the consumer fixture",
       "cache": false
     },
     "test": {
+      "description": "Run unit tests with coverage",
+      "inputs": ["$TURBO_DEFAULT$", "!*.md"],
       "tags": ["ci"]
-    },
-    "@vercel/slack-bolt#attw": {
-      "dependsOn": ["build"]
     }
   }
 }

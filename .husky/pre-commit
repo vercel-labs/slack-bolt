@@ -1,1 +1,1 @@
-pnpm exec turbo run lint test
+pnpm exec turbo run lint lint:root test
