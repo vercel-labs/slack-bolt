@@ -3,7 +3,7 @@
 [![npm version](https://img.shields.io/npm/v/%40vercel%2Fslack-bolt)](https://www.npmjs.com/package/@vercel/slack-bolt)
 [![npm downloads](https://img.shields.io/npm/dm/%40vercel%2Fslack-bolt?label=downloads)](https://www.npmjs.com/package/@vercel/slack-bolt)
 
-Run a [Slack Bolt](https://docs.slack.dev/tools/bolt-js/) app on [Vercel Functions](https://vercel.com/docs/functions). `VercelReceiver` uses [`waitUntil`](https://vercel.com/docs/functions/functions-api-reference/vercel-functions-package#waituntil) to keep your listeners running after `ack()`, up to the function’s duration limit.
+A [Slack Bolt](https://docs.slack.dev/tools/bolt-js/) receiver for [Vercel Functions](https://vercel.com/docs/functions).
 
 ## Installation
 
@@ -17,9 +17,9 @@ pnpm add @slack/bolt @vercel/slack-bolt
 
 ### `VercelReceiver`
 
-`VercelReceiver` extends Bolt’s `HTTPReceiver`. Your framework serves the route, so don’t call `app.start()`.
+`VercelReceiver` extends Bolt’s `HTTPReceiver`. It verifies incoming Slack requests and passes them to your Bolt app. The receiver uses [`waitUntil`](https://vercel.com/docs/functions/functions-api-reference/vercel-functions-package#waituntil) to keep listeners running after `ack()`, up to the function’s duration limit.
 
-For a single workspace, set `SLACK_SIGNING_SECRET` and `SLACK_BOT_TOKEN`. This Next.js route acknowledges the `/hello` command immediately, then sends a reply:
+This Next.js route acknowledges the `/hello` command, then sends a reply:
 
 ```typescript
 // app/api/slack/events/route.ts
@@ -41,21 +41,19 @@ app.command("/hello", async ({ ack, respond }) => {
 export const { POST } = receiver;
 ```
 
-In your [Slack app settings](https://api.slack.com/apps), create the `/hello` command. Set its **Request URL** to `https://example.com/api/slack/events`, replacing `example.com` with your domain. You can use the same URL for event subscriptions and interactions.
-
-With `deferInitialization: true`, the receiver calls `app.init()` on the first event. Bolt handles URL verification for **Event Subscriptions** without initializing the app.
+With `deferInitialization: true`, the receiver calls `app.init()` on the first event.
 
 ### Request handlers
 
-Each handler takes a Web `Request` and returns a `Promise<Response>`. Pass the request without reading its body so Bolt can verify Slack’s signature.
+Each handler accepts a Web `Request` with an unread body and returns a `Promise<Response>`.
 
-| Handler | When to use it |
+| Handler | Description |
 | --- | --- |
-| `receiver.POST` | Handle Slack events, slash commands, and interactions on a route of your choice. |
-| `receiver.GET` | Handle OAuth installation and callback requests at the paths you configure in Bolt. |
-| `receiver.fetch` | Handle both methods in a Vercel Function or any framework that uses Web requests and responses. |
+| `receiver.fetch(request)` | Handles both `POST` and `GET` requests. |
+| `receiver.POST` | Alias for `fetch` on routes for Slack events, slash commands, and interactions. |
+| `receiver.GET` | Alias for `fetch` on the OAuth install and callback routes. |
 
-`POST` and `GET` are aliases for `fetch`. For a standalone Vercel Function in `api/slack/events.ts`, replace the Next.js export with:
+In a standalone Vercel Function, `receiver.fetch` handles incoming requests:
 
 ```typescript
 export default { fetch: receiver.fetch };
@@ -63,39 +61,34 @@ export default { fetch: receiver.fetch };
 
 ### `VercelReceiverOptions`
 
-Pass these options to `new VercelReceiver(options)`, not to `new App()`. If you set `SLACK_SIGNING_SECRET`, you can omit the options entirely for a single workspace.
+`VercelReceiverOptions` defines the optional argument to `new VercelReceiver()`.
 
 | Option | Description |
 | --- | --- |
-| `signingSecret` | Secret Bolt uses to verify Slack requests. Defaults to `process.env.SLACK_SIGNING_SECRET`. |
-| `signatureVerification` | Verify incoming request signatures. Defaults to `true`. |
-| `processBeforeResponse` | Set to `true` to wait for listeners to finish before responding. By default, Bolt responds when you call `ack()`. |
-| `bodyLimit` | Maximum request body size, in bytes or as a string such as `"1mb"`. |
-| `logger`, `logLevel` | Set the receiver’s logger and minimum log level. |
-| `customPropertiesExtractor` | Return properties from the buffered Node.js request to add to Bolt’s listener context. |
-| `processEventErrorHandler` | Handle errors from `app.processEvent()`. The receiver uses `waitUntil` to let this handler finish after `ack()`. |
+| `signingSecret` | Slack signing secret. Defaults to `process.env.SLACK_SIGNING_SECRET`. |
+| `signatureVerification` | Whether Bolt verifies request signatures. Defaults to `true`. |
+| `processBeforeResponse` | When `true`, Bolt waits for listeners to finish before responding. By default, Bolt responds on `ack()`. |
+| `bodyLimit` | Maximum request body size in bytes or as a string such as `"1mb"`. |
+| `logger` | Logger for receiver diagnostics. |
+| `logLevel` | Minimum log level for the built-in logger. |
+| `customPropertiesExtractor` | Function that reads the buffered Node.js request and returns properties for the listener’s `context`. |
+| `processEventErrorHandler` | Handles errors from `app.processEvent()`. The receiver tracks this handler with `waitUntil`. |
 | `unhandledRequestTimeoutMillis` | Time in milliseconds before Bolt calls `unhandledRequestHandler`. Defaults to `3001`. |
-| `unhandledRequestHandler` | Handle requests that your app doesn’t acknowledge in time. |
+| `unhandledRequestHandler` | Handles requests that exceed the acknowledgment timeout. |
 
-`VercelReceiverOptions` inherits Bolt’s `HTTPReceiverOptions` except for `port`, `endpoints`, `customRoutes`, and `dispatchErrorHandler`. Your framework handles routing.
+### OAuth options
 
-### OAuth for multiple workspaces
-
-Use [Bolt’s OAuth installer](https://docs.slack.dev/tools/bolt-js/concepts/authenticating-oauth/) instead of passing a bot token to `App`. Pass OAuth options directly to `VercelReceiver`. Only `signingSecret` defaults to an environment variable.
+For apps that support multiple workspaces, these receiver options configure [Bolt’s OAuth installer](https://docs.slack.dev/tools/bolt-js/concepts/authenticating-oauth/).
 
 | Option | Description |
 | --- | --- |
-| `clientId`, `clientSecret` | Required credentials from your Slack app’s **Basic Information** page. |
-| `stateSecret` | Generate a secret to sign the OAuth `state` parameter. Required with Bolt’s default state store. |
-| `scopes` | Bot permissions to request during installation, such as `["commands"]`. |
-| `installationStore` | Store and retrieve each workspace’s installation. Use persistent storage because Vercel Functions don’t share memory. |
-| `installerOptions` | Configure the installer, including `installPath` (default `/slack/install`) and `redirectUriPath` (default `/slack/oauth_redirect`). |
-| `redirectUri` | Optional callback URL. If you set it, also set `installerOptions.redirectUriPath` to the matching path. |
-
-Define the app and receiver in a shared module. Export `receiver.POST` from the events route and `receiver.GET` from both OAuth routes. Bolt returns `404` for `GET` requests that don’t match the install or callback path.
-
-Register the full callback URL in Slack under **OAuth & Permissions**.
+| `clientId`, `clientSecret` | Your Slack app’s OAuth credentials. |
+| `stateSecret` | Secret that Bolt’s default state store uses to sign the OAuth `state` parameter. |
+| `scopes` | Bot permissions the app requests during installation, such as `["commands"]`. |
+| `installationStore` | Persistent storage for each workspace’s installation and tokens. |
+| `installerOptions` | Installer settings, including `installPath` (default `/slack/install`) and `redirectUriPath` (default `/slack/oauth_redirect`). |
+| `redirectUri` | Optional callback URL. Its path must match an explicit `installerOptions.redirectUriPath`. |
 
 ## Examples
 
-Try the Next.js examples for [one workspace](https://github.com/vercel-labs/slack-bolt/tree/v2/examples/nextjs) or [multiple workspaces with OAuth](https://github.com/vercel-labs/slack-bolt/tree/v2/examples/nextjs-oauth).
+Next.js examples for [a single workspace](https://github.com/vercel-labs/slack-bolt/tree/v2/examples/nextjs) and [multiple workspaces with OAuth](https://github.com/vercel-labs/slack-bolt/tree/v2/examples/nextjs-oauth).
