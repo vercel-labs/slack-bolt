@@ -53,7 +53,7 @@ The [Next.js preview example](../../examples/nextjs-preview) uses one Slack app 
 
 ## Keep your OAuth URLs
 
-In v2, one handler serves both OAuth routes. Bolt uses the request path to decide whether to start or finish an installation.
+In v2, `receiver.GET` handles both OAuth routes. Bolt uses the request path to decide whether to start or finish an installation.
 
 Pass your OAuth credentials and route paths to `VercelReceiver`. Only `SLACK_SIGNING_SECRET` still loads automatically. Keep your existing installation store.
 
@@ -73,15 +73,17 @@ Pass your OAuth credentials and route paths to `VercelReceiver`. Only `SLACK_SIG
 
 Use your existing routes for both paths. For example, if Slack redirects to `https://example.com/api/slack/oauth-redirect`, set `redirectUriPath` to `/api/slack/oauth-redirect`.
 
-If `scopes` was a function, pass an array of permissions instead, such as `["commands"]`.
-
-Replace `receiver.handleInstall` in the install route and `receiver.handleCallback` in the callback route. Both route files now export the same handler:
+Replace `receiver.handleInstall` in the install route and `receiver.handleCallback` in the callback route. For fixed scopes, both route files export the same handler:
 
 ```typescript
 import { receiver } from "@/bolt/app";
 
 export const GET = receiver.GET;
 ```
+
+If you passed a function to `scopes`, move it to the install route. For example, use a workspace feature flag to choose between two receivers with different `scopes` arrays. Call `receiver.GET(request)` on the selected receiver. Share the OAuth credentials, state secret and installation store so both can use the same callback with state verification enabled.
+
+Existing installations need [Slack OAuth approval](https://docs.slack.dev/authentication/installing-with-oauth/#appending-scopes) for additional scopes. Turning off the flag doesn’t revoke permissions already granted.
 
 To test the upgrade, open your install URL and install the app in a test workspace. Run a command to confirm the app can read the saved installation. See the [Next.js OAuth example](../../examples/nextjs-oauth).
 
@@ -95,7 +97,7 @@ Bolt now parses requests and sends error responses. Check which [receiver option
 | `receiver.stop()` | Remove this call from your Vercel Function. Vercel manages the server. |
 | `ackTimeoutMs` | Rename it to `unhandledRequestTimeoutMillis`. The default timeout response changes from `408` to `404`. Use `unhandledRequestHandler` to customize it. |
 | `customPropertiesExtractor(request, body)` | The only argument is a Node.js request. Use `request.headers["x-request-id"]` for headers and `request.rawBody` for the original bytes. |
-| `beforeProcess` | Use `app.use()` to access the verified, parsed `body` before listeners run. There’s no direct replacement for returning a custom `Response`. |
+| `beforeProcess` | Use `app.use()` to access the verified, parsed `body` before listeners run. To forward a request or return a custom `Response` before Bolt runs, verify Slack’s signature in your route or [proxy](../../examples/nextjs-preview/src/proxy.ts) first. |
 | `receiver.getLogger()` | Pass a `logger` to `VercelReceiver` and use the same logger in your app. |
 | `receiver.handleError()` | Use `processEventErrorHandler` for errors from `app.processEvent()`. |
 
@@ -108,4 +110,4 @@ If you imported these types from `@vercel/slack-bolt`, update the references in 
 | `VercelHandler` | `typeof receiver.fetch` |
 | `VercelInstallerOptions` | `NonNullable<VercelReceiverOptions["installerOptions"]>` |
 | `BeforeProcessFn` | Let `app.use()` infer the types for your function. |
-| `ScopesResolver` | `string[]` for the list of permissions. |
+| `ScopesResolver` | Resolve scopes in the [install route](#keep-your-oauth-urls) and pass a `string[]` to `VercelReceiver`. |
