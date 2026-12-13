@@ -5,7 +5,7 @@
   <a href="./LICENSE"><img alt="MIT license" src="https://img.shields.io/npm/l/@vercel/slack-bolt.svg?style=for-the-badge&labelColor=000000"></a>
 </div>
 
-[`@vercel/slack-bolt`](./packages/slack-bolt) is a custom [receiver](https://docs.slack.dev/tools/bolt-js/concepts/receiver/) for running [Bolt for JavaScript](https://docs.slack.dev/tools/bolt-js/) apps on Vercel.
+A custom [receiver](https://docs.slack.dev/tools/bolt-js/concepts/receiver/) for deploying Slack [Bolt for JavaScript](https://docs.slack.dev/tools/bolt-js/) to Vercel.
 
 ## Getting started
 
