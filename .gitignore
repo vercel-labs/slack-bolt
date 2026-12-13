@@ -16,6 +16,10 @@ vercel-slack-bolt-*.tgz
 !.env.example
 .vercel
 
-# Tooling
-.agents
+# Local agent tooling
+.agents/
+.claude/
+/skills-lock.json
+
+# macOS
 .DS_Store
