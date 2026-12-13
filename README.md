@@ -9,7 +9,7 @@ Use [`@vercel/slack-bolt`](./packages/slack-bolt) to run [Slack Bolt](https://do
 
 ## Getting started
 
-Follow [Slack’s quickstart](https://docs.slack.dev/quickstart/) to run your first Bolt for JavaScript app locally. For Vercel, switch from Socket Mode to HTTP with [`VercelReceiver`](./packages/slack-bolt#vercelreceiver).
+Follow [Slack’s quickstart](https://docs.slack.dev/quickstart/) to run your first Bolt for JavaScript app locally.
 
 ## Next.js examples
 
