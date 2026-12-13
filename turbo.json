@@ -1,7 +1,6 @@
 {
   "$schema": "https://turborepo.dev/schema.v2.json",
   "ui": "tui",
-  "globalEnv": ["CI_NODE_VERSION"],
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
@@ -35,6 +34,7 @@
         "*.json",
         "pnpm-workspace.yaml",
         ".github/**/*.yml",
+        "tests/consumer/*.{json,mts}",
         ".changeset/*.json",
         ".vscode/*.json",
         "packages/*/*.{json,mjs}",
@@ -48,8 +48,7 @@
       "tags": ["ci"]
     },
     "@vercel/slack-bolt#attw": {
-      "dependsOn": ["build"],
-      "tags": ["ci"]
+      "dependsOn": ["build"]
     }
   }
 }

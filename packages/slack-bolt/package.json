@@ -44,7 +44,7 @@
     "build": "tsdown",
     "dev": "tsdown --watch",
     "typecheck": "tsc",
-    "test": "vitest run",
+    "test": "vitest run --coverage --coverage.reporter=text",
     "test:watch": "vitest watch",
     "lint": "oxlint src && oxfmt --check src",
     "lint:fix": "oxlint --fix src && oxfmt src",
