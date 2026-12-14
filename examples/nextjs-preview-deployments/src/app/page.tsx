@@ -6,6 +6,8 @@ const command = "/bolt-preview";
 
 export default async function Home() {
   await connection();
+  const isPreview = process.env.VERCEL_ENV === "preview";
+
   return (
     <main>
       <Image
@@ -15,17 +17,20 @@ export default async function Home() {
         height={20}
         loading="eager"
       />
-      <h1>Slack Bolt previews</h1>
+      <h1>OAuth with preview deployments</h1>
       <p>
-        Run <code translate="no">{command}</code> in Slack to see your
-        deployment, workspace ID and user ID. After updating Global Config,
-        click <strong>Check again</strong> in Slack.
+        Install the app from your production URL, then route{" "}
+        <code translate="no">{command}</code> to a preview. After you update
+        Global Config, click <strong>Check again</strong> in Slack.
       </p>
       <div className="actions">
+        {!isPreview && (
+          // oxlint-disable-next-line nextjs/no-html-link-for-pages -- Never prefetch the OAuth endpoint.
+          <a className="primary" href="/api/slack/install">
+            Add to Slack <span aria-hidden="true">↗</span>
+          </a>
+        )}
         <CopyCommand command={command} />
-        <a href="https://vercel.com/docs/global-config">
-          Global Config <span aria-hidden="true">↗</span>
-        </a>
       </div>
       <footer>
         <strong>{process.env.VERCEL_ENV ?? "development"}</strong>

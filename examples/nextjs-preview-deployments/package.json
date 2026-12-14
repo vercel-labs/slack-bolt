@@ -1,5 +1,5 @@
 {
-  "name": "slack-bolt-with-next-preview",
+  "name": "slack-bolt-with-next-preview-deployments",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@slack/bolt": "^5.2.0",
+    "@upstash/redis": "^1.41.1",
     "@vercel/global-config": "^1.5.1",
     "@vercel/oidc": "^6.0.0",
     "@vercel/slack-bolt": "canary",

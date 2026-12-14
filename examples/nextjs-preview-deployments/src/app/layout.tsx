@@ -6,9 +6,9 @@ const geist = Geist({ subsets: ["latin"] });
 const mono = Geist_Mono({ subsets: ["latin"], variable: "--font-mono" });
 
 export const metadata: Metadata = {
-  title: "Slack Bolt | Preview deployments",
+  title: "Slack Bolt | OAuth with preview deployments",
   description:
-    "Route Slack commands to Vercel previews by workspace and user with Next.js Proxy.",
+    "Install a Slack app with OAuth, then route commands to preview deployments with Next.js Proxy.",
 };
 
 export default function RootLayout({

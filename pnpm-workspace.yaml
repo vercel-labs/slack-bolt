@@ -1,7 +1,7 @@
 packages:
   - packages/*
   - examples/*
-# Test the local receiver in this checkout, even before the v2 release.
+# Use the local receiver when running examples in this workspace.
 overrides:
   "@vercel/slack-bolt": "workspace:*"
 catalog:

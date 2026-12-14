@@ -21,8 +21,8 @@ export function CopyCommand({ command }: { command: string }) {
   }
 
   return (
-    <button type="button" className="primary" onClick={copy} aria-live="polite">
-      {feedback ?? "Copy command"}
+    <button type="button" onClick={copy} aria-live="polite">
+      {feedback ?? `Copy ${command}`}
     </button>
   );
 }
