@@ -1,8 +1,10 @@
 # Slack Bolt with Next.js
 
-[![Deploy to Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fvercel-labs%2Fslack-bolt%2Ftree%2Fmaster%2Fexamples%2Fnextjs&env=SLACK_SIGNING_SECRET,SLACK_BOT_TOKEN&envDescription=Create%20a%20Slack%20app%20and%20install%20it%20to%20get%20both%20values.&envLink=https%3A%2F%2Fgithub.com%2Fvercel-labs%2Fslack-bolt%2Ftree%2Fmaster%2Fexamples%2Fnextjs%23create-a-slack-app)
+[![Deploy to Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fvercel-labs%2Fslack-bolt%2Ftree%2Fmain%2Fexamples%2Fnextjs&env=SLACK_SIGNING_SECRET,SLACK_BOT_TOKEN&envDescription=Create%20a%20Slack%20app%20and%20install%20it%20to%20get%20both%20values.&envLink=https%3A%2F%2Fgithub.com%2Fvercel-labs%2Fslack-bolt%2Ftree%2Fmain%2Fexamples%2Fnextjs%23create-a-slack-app)
 
 Run a Slack app in one workspace with a bot token and signing secret. The [Next.js route](./src/app/api/slack/events/route.ts) exports `POST` from the [Bolt app](./src/bolt/app.ts). `VercelReceiver` verifies Slack requests and uses `waitUntil` to keep listeners running after `ack()`.
+
+This example tracks the published `@canary` release and may change before stable.
 
 ## Create a Slack app
 
@@ -20,7 +22,7 @@ Use Node.js 22.19.0 or later. Create a standalone app with `create-next-app`:
 
 ```sh
 npx create-next-app@latest my-slack-app \
-  --example https://github.com/vercel-labs/slack-bolt/tree/master/examples/nextjs
+  --example https://github.com/vercel-labs/slack-bolt/tree/main/examples/nextjs
 cd my-slack-app
 ```
 

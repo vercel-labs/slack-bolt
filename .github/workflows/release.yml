@@ -2,13 +2,13 @@ name: Release
 
 on:
   push:
-    branches: [master]
+    branches: [main]
   workflow_dispatch:
     inputs:
       channel:
         description: Release channel (stable is dry-run only; merge the version PR to publish)
         type: choice
-        options: [canary, stable]
+        options: [canary, rc, stable]
         required: true
         default: canary
       dryRun:
@@ -44,16 +44,16 @@ jobs:
             # No pending changesets does not imply that a release PR was merged.
             merged=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" | jq 'any(.[];
               .merged_at != null and .merge_commit_sha == env.GITHUB_SHA and
-              .base.ref == "master" and .head.repo.full_name == env.GITHUB_REPOSITORY and
-              .head.ref == "changeset-release/master")')
+              .base.ref == "main" and .head.repo.full_name == env.GITHUB_REPOSITORY and
+              .head.ref == "changeset-release/main")')
             if [[ $merged == true ]]; then echo 'channel=stable' >> "$GITHUB_OUTPUT"; fi
             exit 0
           fi
 
           if [[ $DRY_RUN != true ]]; then
             case "$CHANNEL:$GITHUB_REF" in
-              canary:refs/heads/master|canary:refs/heads/v2) ;;
-              *) echo '::error::Only canaries from master or v2 can be published manually.'; exit 1 ;;
+              canary:refs/heads/main|rc:refs/heads/main) ;;
+              *) echo '::error::Only canaries and RCs from main can be published manually.'; exit 1 ;;
             esac
           fi
           echo "channel=$CHANNEL" >> "$GITHUB_OUTPUT"
@@ -100,8 +100,8 @@ jobs:
           VERSION: ${{ needs.verify.outputs.version }}
           DRY_RUN: ${{ inputs.dryRun || false }}
         run: |
-          if [[ $CHANNEL == canary && $VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+-canary\.[0-9]{14}\.g[0-9a-f]{7}$ ]]; then
-            tag=canary
+          if [[ $CHANNEL =~ ^(canary|rc)$ && $VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+-${CHANNEL}\.[1-9][0-9]*$ ]]; then
+            tag=$CHANNEL
           elif [[ $CHANNEL == stable && $VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             tag=latest
           else
@@ -114,16 +114,19 @@ jobs:
             echo "Commit: $GITHUB_SHA · Channel: $CHANNEL · Dry run: $DRY_RUN"
             echo
             echo '```sh'
-            echo "npm install @vercel/slack-bolt@$tag"
-            echo "npm install @vercel/slack-bolt@$VERSION"
+            echo "npm install --save-exact @vercel/slack-bolt@$tag"
+            echo "npm install --save-exact @vercel/slack-bolt@$VERSION"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
   publish:
     needs: [plan, verify, summary]
-    if: github.event_name == 'push' || (inputs.channel == 'canary' && github.event.inputs.dryRun == 'false')
+    if: |
+      (github.event_name == 'push' && needs.plan.outputs.channel == 'stable') ||
+      (github.event_name == 'workflow_dispatch' && github.event.inputs.dryRun == 'false' &&
+       (inputs.channel == 'canary' || inputs.channel == 'rc'))
     runs-on: ubuntu-latest
-    environment: ${{ needs.plan.outputs.channel == 'canary' && 'canary' || 'release' }}
+    environment: ${{ needs.plan.outputs.channel == 'stable' && 'release' || 'canary' }}
     permissions:
       contents: read
       id-token: write
@@ -141,13 +144,14 @@ jobs:
         run: npm publish ./receiver.tgz --tag "$TAG" --access public --ignore-scripts
 
   github-release:
-    needs: [publish, verify]
-    if: github.event_name == 'push'
+    needs: [plan, publish, verify]
+    if: needs.publish.result == 'success' && (needs.plan.outputs.channel == 'stable' || needs.plan.outputs.channel == 'rc')
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - name: Create the stable tag and GitHub release
+        if: needs.plan.outputs.channel == 'stable'
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.verify.outputs.version }}
@@ -159,3 +163,12 @@ jobs:
             awk -v version="$VERSION" '/^## / { printEntry = ($2 == version); next } printEntry' > notes.md
           test -s notes.md
           gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$tag" --notes-file notes.md
+      - name: Create the RC GitHub prerelease
+        if: needs.plan.outputs.channel == 'rc'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.verify.outputs.version }}
+        run: |
+          set -eo pipefail
+          tag="@vercel/slack-bolt@$VERSION"
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$tag" --notes "Release candidate $VERSION" --prerelease --latest=false

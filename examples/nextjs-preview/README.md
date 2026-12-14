@@ -1,8 +1,10 @@
 # Slack Bolt preview deployments
 
-[![Deploy to Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fvercel-labs%2Fslack-bolt%2Ftree%2Fmaster%2Fexamples%2Fnextjs-preview&env=SLACK_SIGNING_SECRET&envDescription=Use%20the%20signing%20secret%20from%20a%20dedicated%20Slack%20test%20app.%20Configure%20Global%20Config%20in%20Production%20after%20deployment.&envLink=https%3A%2F%2Fgithub.com%2Fvercel-labs%2Fslack-bolt%2Ftree%2Fmaster%2Fexamples%2Fnextjs-preview%23deploy-to-vercel)
+[![Deploy to Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fvercel-labs%2Fslack-bolt%2Ftree%2Fmain%2Fexamples%2Fnextjs-preview&env=SLACK_SIGNING_SECRET&envDescription=Use%20the%20signing%20secret%20from%20a%20dedicated%20Slack%20test%20app.%20Configure%20Global%20Config%20in%20Production%20after%20deployment.&envLink=https%3A%2F%2Fgithub.com%2Fvercel-labs%2Fslack-bolt%2Ftree%2Fmain%2Fexamples%2Fnextjs-preview%23deploy-to-vercel)
 
 Test a preview yourself or send an entire Slack workspace to it without changing your Slack app's URLs. [Next.js Proxy](./src/proxy.ts) verifies the incoming request on Production and reads `slackPreviews` from [Vercel Global Config](https://vercel.com/docs/global-config). A user override wins over the workspace default. Unmatched requests stay on Production.
+
+This example tracks the published `@canary` release and may change before stable.
 
 The [Bolt app](./src/bolt/app.ts) verifies the original Slack signature on the selected deployment. It uses `ack()` and `respond()` rather than the Slack Web API, so you don't need a bot token.
 
@@ -67,7 +69,7 @@ Use Node.js 22.19.0 or later. Create a standalone app with `create-next-app`:
 
 ```sh
 npx create-next-app@latest my-slack-preview-app \
-  --example https://github.com/vercel-labs/slack-bolt/tree/master/examples/nextjs-preview
+  --example https://github.com/vercel-labs/slack-bolt/tree/main/examples/nextjs-preview
 cd my-slack-preview-app
 ```
 

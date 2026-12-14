@@ -21,7 +21,7 @@ export default function Home() {
       </p>
       <div className="actions">
         <CopyCommand command={command} />
-        <a href="https://github.com/vercel-labs/slack-bolt/tree/master/examples/nextjs">
+        <a href="https://github.com/vercel-labs/slack-bolt/tree/main/examples/nextjs">
           View source <span aria-hidden="true">↗</span>
         </a>
       </div>
