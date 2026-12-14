@@ -2,9 +2,9 @@
 
 Run a Slack app in one workspace with a bot token and signing secret. The [Next.js route](./src/app/api/slack/events/route.ts) exports `POST` from the [Bolt app](./src/bolt/app.ts). `VercelReceiver` verifies Slack requests and uses `waitUntil` to keep listeners running after `ack()`.
 
-## Set up locally
+## Run locally
 
-Use Node.js 22.19 or newer, pnpm 11 and a Slack workspace where you can install apps. Start from the **repository root**. This example uses the [local receiver package](../../packages/slack-bolt) through `workspace:*`, so keep the full repository.
+Use Node.js 22.19.0 or later and pnpm 11. Clone the full repository to build the [local receiver](../../packages/slack-bolt). Run the remaining commands from the repository root.
 
 ```sh
 git clone https://github.com/vercel-labs/slack-bolt.git
@@ -14,10 +14,10 @@ pnpm --filter @vercel/slack-bolt build
 cp examples/nextjs/.env.example examples/nextjs/.env.local
 ```
 
-1. Start a public HTTPS tunnel to `localhost:3000` (for example, `ngrok http 3000`). Keep it running.
-2. In a copy of [manifest.json](./manifest.json), replace all three `https://example.com` origins with the tunnel origin. Keep `/api/slack/events` on each URL.
+1. Start a public HTTPS tunnel to `localhost:3000`, such as `ngrok http 3000`. Keep it running.
+2. In a copy of [manifest.json](./manifest.json), replace all three `https://example.com` origins with the tunnel origin, without a trailing slash. Keep `/api/slack/events` on each URL.
 3. [Create a Slack app](https://api.slack.com/apps/new) **From an app manifest**. Choose your workspace, paste the JSON and create the app. If Slack asks to verify the event URL before creation, omit `settings.event_subscriptions` for now.
-4. Open **Install App**, install the app to your workspace and approve the permissions. Fill in `examples/nextjs/.env.local` using **Basic Information → Signing Secret** for `SLACK_SIGNING_SECRET` and **OAuth & Permissions → Bot User OAuth Token** for `SLACK_BOT_TOKEN`.
+4. Open **Install App**, install the app to your workspace and approve the permissions. Fill in `examples/nextjs/.env.local` with **Basic Information → Signing Secret** for `SLACK_SIGNING_SECRET` and **OAuth & Permissions → Bot User OAuth Token** for `SLACK_BOT_TOKEN`.
 5. Run `pnpm --filter slack-bolt-with-next dev` from the repository root. In Slack's **App Manifest**, save the full manifest with your tunnel URLs and confirm the request URL is verified under **Event Subscriptions**. Update all three URLs whenever the tunnel origin changes.
 
 ## Try it in Slack
