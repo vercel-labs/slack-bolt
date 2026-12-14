@@ -12,17 +12,17 @@
   },
   "dependencies": {
     "@slack/bolt": "^5.2.0",
-    "@vercel/slack-bolt": "workspace:*",
+    "@vercel/slack-bolt": "^2.0.0 || 2.0.0-canary.20261213211207.g96c51ed",
     "next": "16.5.1",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
   "devDependencies": {
-    "@types/node": "catalog:",
+    "@types/node": "26.6.12",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
-    "oxfmt": "catalog:",
-    "oxlint": "catalog:",
-    "typescript": "catalog:"
+    "oxfmt": "0.82.0",
+    "oxlint": "1.97.0",
+    "typescript": "7.0.2"
   }
 }

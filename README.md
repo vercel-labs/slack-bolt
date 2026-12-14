@@ -19,8 +19,19 @@ Slack’s guides for Bolt for JavaScript:
 
 ## Examples
 
-Start from a Next.js example in this repository:
+Each Next.js example is a standalone app. Open its README to deploy it to Vercel or start locally with `create-next-app`:
 
 - [Single workspace](./examples/nextjs): Run a Slack app with a bot token and signing secret
 - [Multiple workspaces with OAuth](./examples/nextjs-oauth): Store an installation for each workspace in Redis
 - [Preview deployments](./examples/nextjs-preview): Route requests by workspace or user with Next.js Proxy and Vercel Global Config
+
+## Develop against the local receiver
+
+In a full checkout, pnpm links the examples to `packages/slack-bolt` instead of installing the published receiver. Use Node.js 22.19.0 or later and pnpm 11. From the repository root, run `pnpm install`, then configure `.env.local` in your chosen example as described in its README.
+
+Run these commands for the single-workspace example. Substitute `nextjs-oauth` or `nextjs-preview` for the other examples. Turbo builds the receiver before starting Next.js.
+
+```sh
+cd examples/nextjs
+pnpm exec turbo run dev
+```

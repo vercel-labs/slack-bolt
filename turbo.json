@@ -58,6 +58,107 @@
       "description": "Run unit tests with coverage",
       "inputs": ["$TURBO_DEFAULT$", "!*.md"],
       "tags": ["ci"]
+    },
+    "slack-bolt-with-next#dev": {
+      "dependsOn": ["@vercel/slack-bolt#build"],
+      "cache": false,
+      "persistent": true,
+      "passThroughEnv": ["SLACK_SIGNING_SECRET", "SLACK_BOT_TOKEN"]
+    },
+    "slack-bolt-with-next#build": {
+      "dependsOn": ["@vercel/slack-bolt#build", "typecheck"],
+      "outputs": [".next/**", "!.next/cache/**", "!.next/dev/**"],
+      "env": ["SLACK_SIGNING_SECRET", "SLACK_BOT_TOKEN"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "!*.md",
+        ".env",
+        ".env.local",
+        ".env.production",
+        ".env.production.local"
+      ],
+      "tags": ["ci"]
+    },
+    "slack-bolt-with-next#typecheck": {
+      "description": "Check TypeScript against built workspace dependencies",
+      "dependsOn": ["@vercel/slack-bolt#build"],
+      "inputs": ["$TURBO_DEFAULT$", "!*.md"],
+      "tags": ["ci"]
+    },
+    "slack-bolt-with-next-oauth#dev": {
+      "dependsOn": ["@vercel/slack-bolt#build"],
+      "cache": false,
+      "persistent": true,
+      "passThroughEnv": [
+        "SLACK_SIGNING_SECRET",
+        "SLACK_CLIENT_ID",
+        "SLACK_CLIENT_SECRET",
+        "SLACK_STATE_SECRET",
+        "TOKEN_ENCRYPTION_SECRET",
+        "UPSTASH_REDIS_REST_URL",
+        "UPSTASH_REDIS_REST_TOKEN"
+      ]
+    },
+    "slack-bolt-with-next-oauth#build": {
+      "dependsOn": ["@vercel/slack-bolt#build", "typecheck"],
+      "outputs": [".next/**", "!.next/cache/**", "!.next/dev/**"],
+      "env": [
+        "SLACK_SIGNING_SECRET",
+        "SLACK_CLIENT_ID",
+        "SLACK_CLIENT_SECRET",
+        "SLACK_STATE_SECRET",
+        "TOKEN_ENCRYPTION_SECRET",
+        "UPSTASH_REDIS_REST_URL",
+        "UPSTASH_REDIS_REST_TOKEN"
+      ],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "!*.md",
+        ".env",
+        ".env.local",
+        ".env.production",
+        ".env.production.local"
+      ],
+      "tags": ["ci"]
+    },
+    "slack-bolt-with-next-oauth#typecheck": {
+      "description": "Check TypeScript against built workspace dependencies",
+      "dependsOn": ["@vercel/slack-bolt#build"],
+      "inputs": ["$TURBO_DEFAULT$", "!*.md"],
+      "tags": ["ci"]
+    },
+    "slack-bolt-with-next-preview#dev": {
+      "dependsOn": ["@vercel/slack-bolt#build"],
+      "cache": false,
+      "persistent": true,
+      "passThroughEnv": ["SLACK_SIGNING_SECRET"]
+    },
+    "slack-bolt-with-next-preview#build": {
+      "dependsOn": ["@vercel/slack-bolt#build", "typecheck"],
+      "outputs": [".next/**", "!.next/cache/**", "!.next/dev/**"],
+      "env": [
+        "SLACK_SIGNING_SECRET",
+        "GLOBAL_CONFIG",
+        "SLACK_TRUSTED_SOURCES",
+        "VERCEL_ENV",
+        "VERCEL_PROJECT_NAME",
+        "VERCEL_URL"
+      ],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "!*.md",
+        ".env",
+        ".env.local",
+        ".env.production",
+        ".env.production.local"
+      ],
+      "tags": ["ci"]
+    },
+    "slack-bolt-with-next-preview#typecheck": {
+      "description": "Check TypeScript against built workspace dependencies",
+      "dependsOn": ["@vercel/slack-bolt#build"],
+      "inputs": ["$TURBO_DEFAULT$", "!*.md"],
+      "tags": ["ci"]
     }
   }
 }
