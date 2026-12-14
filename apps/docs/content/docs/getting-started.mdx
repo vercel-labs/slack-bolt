@@ -1,155 +1,49 @@
 ---
-title: Getting Started
-description: Create a Geistdocs project and start writing documentation
+title: Run a Slack app locally
+navTitle: Local development
+description: Create a Next.js app with the Slack CLI and send Slack commands to your local server over HTTPS.
 type: guide
-summary: Create a Geistdocs project, run it locally, and edit your first documentation page.
+summary: Start Next.js through Slack CLI, connect an HTTPS tunnel, and verify your first Slack interaction.
 related:
-  - /docs/configuration
-  - /docs/migration
-  - /docs/syntax
+  - /docs/oauth
   - /docs/deployment
 ---
 
-Create a new Geistdocs site with the package CLI, then customize its identity, content, and navigation. If you already have a documentation site, use [Migrate to Geistdocs](/docs/migration). Read [Choose a Geistdocs package](/docs/packages) before using the private package.
+Use Node.js 22.19.0 or later, the [Slack CLI](https://docs.slack.dev/tools/slack-cli/), and a test workspace. These examples use HTTP, not Socket Mode.
 
-<Callout title="Use Geistdocs Private only for internal, non-OSS apps">
-  Use `@vercel/geistdocs-private` only for Vercel-internal applications that
-  are not open source and already restrict npm access to authorized Vercel
-  users, such as `next-site` or `vercel-docs`. Vercel-owned OSS repositories,
-  repositories with external contributors, and all other projects must use the
-  public `@vercel/geistdocs` package. See
-  [Choose a Geistdocs package](/docs/packages) for the full comparison.
-</Callout>
+## Create your project
 
-<CopyPrompt text="Create a new Geistdocs project with pnpm dlx @vercel/geistdocs@latest init --name my-docs. Confirm Node.js 20.9 or later, pnpm, and Git are available first. Then run pnpm dev and help me customize geistdocs.tsx, content/docs/index.mdx, and content/docs/meta.json. Keep the generated route, source, UI provider, and Next.js integrations package-backed.">
-  Create a new Geistdocs project with `pnpm dlx @vercel/geistdocs@latest init --name my-docs`. Confirm the prerequisites, run `pnpm dev`, and help me customize `geistdocs.tsx`, `content/docs/index.mdx`, and `content/docs/meta.json`. Keep the generated integrations package-backed.
-</CopyPrompt>
+Choose an [example](/docs#choose-an-example). This command downloads only the single-workspace app. For OAuth, change the last path to `examples/nextjs-oauth` or `examples/nextjs-preview-deployments`.
 
-## Prerequisites
-
-Before you begin, install:
-
-- Node.js 20.9 or later
-- pnpm
-- Git
-
-The CLI always uses pnpm to install the generated project's dependencies.
-
-## Create a project
-
-Run the Geistdocs CLI from an empty parent folder. For stable Geistdocs, run:
-
-```bash title="Terminal"
-pnpm dlx @vercel/geistdocs@latest init --name my-docs
+```sh
+slack login
+slack create my-slack-app -t vercel-labs/slack-bolt \
+  --subdir examples/nextjs
+cd my-slack-app
+slack env init
 ```
 
-The CLI copies the template bundled in the package, rewrites the generated app to depend on the same `@vercel/geistdocs` version, installs dependencies, copies `.env.example` to `.env.local`, and initializes Git.
+Already used `create-next-app`? Run `slack init` in the project instead. Keep local settings in `.env.local` for `npm run dev` or `.env` for `slack run`. Don’t define the same key in both files.
 
-### Create a Labs starter
+`slack create` can finish even if npm fails. Check `npm ls @vercel/slack-bolt @slack/cli-hooks` before continuing. If either package is missing, [check the install error](/docs/troubleshooting#slack-create-finishes-but-dependencies-are-missing).
 
-To reuse the same template with [Vercel Labs](https://vercel.com/labs) navbar branding, run:
+## Connect Slack to your server
 
-```bash title="Terminal"
-pnpm dlx @vercel/geistdocs@latest init --name my-labs-docs --brand labs
+In another terminal, start [ngrok](https://ngrok.com/docs/getting-started/) on the port Next.js will use. Keep it running while you test:
+
+```sh
+ngrok http 3000
 ```
 
-`--brand` accepts `vercel` (default) or `labs`. Omitting it or passing `--brand vercel` preserves the starter defaults. Invalid values fail before prompts or writes. Add `--disable-git` to skip Git initialization, not dependency installation.
+1. In `manifest.json`, replace every `https://example.com` with the HTTPS origin ngrok prints. Keep the paths. If another app uses the same command, rename it in the manifest and the Bolt listener.
+2. For an existing local app, run `slack app link --environment local`. Otherwise, run `slack run` and select your test workspace to create a local app. **Both OAuth examples enable token rotation. Slack doesn’t let you disable it later.**
+3. Open `slack app settings`. Copy the signing secret from **Basic Information** into `SLACK_SIGNING_SECRET` in `.env`. For OAuth, also [configure the installation store](/docs/oauth).
+4. Start or restart `slack run`. The example’s `.slack/hooks.json` starts Next.js. Slack watches the manifest and Next.js reloads your code.
 
-Labs changes only `navbarBrand` in `geistdocs.tsx`, independently of the `navbarVariant` layout, project `Logo`, and navigation.
+Check **Event Subscriptions** in Slack. If the request URL needs verification, retry with ngrok and Next.js running. If the ngrok hostname changes, update the manifest, sync the local app with `slack manifest sync`, and restart `slack run`.
 
-`@vercel/geistdocs-private` accepts the same flag. Its public-repository prompt still selects the public or private package; either choice preserves the selected brand.
+## Try it in Slack
 
-Read [Choose a navbar brand](/docs/configuration#choose-a-navbar-brand) to change the brand in an existing project.
+For one workspace, `slack run` supplies the bot token. Invite the bot to a channel and run `/bolt`. Click **Got it** when the delayed reply arrives. Mention the bot to check that it can post a message.
 
-## Understand generated dependencies
-
-Generated projects pin the resolved package version and include AI SDK v6 and `@ai-sdk/react` v3. The public package does not require private npm access. The template already configures styles, fonts, Cache Components, Partial Prefetching, source adapters, search, Ask AI, and agent-readable routes.
-
-Keep those integrations package-backed. Update Geistdocs instead of copying package internals into the app.
-
-## Start the development server
-
-Open the generated project and start Next.js:
-
-```bash title="Terminal"
-cd my-docs
-pnpm dev
-```
-
-Open `http://localhost:3000` in your browser.
-
-Start with these files:
-
-- `geistdocs.tsx` for the site title, logo, navigation, repository, and AI prompt.
-- `content/docs/index.mdx` for the documentation overview.
-- `content/docs/meta.json` for sidebar order and groups.
-
-Only customize `components/geistdocs/*`, `lib/geistdocs/*`, or route adapters when the generated defaults do not fit your site.
-
-## Edit your first page
-
-Docs live in `content/docs`. Edit the overview page:
-
-```mdx title="content/docs/index.mdx"
----
-title: Overview
-description: Learn how to use my project.
----
-
-My project helps developers build with clear documentation.
-
-## Start here
-
-Add the first workflow you want readers to complete.
-```
-
-Add more pages by creating new `.mdx` files in `content/docs`.
-
-## Update the sidebar
-
-Use `content/docs/meta.json` to control page order and groups:
-
-```json title="content/docs/meta.json"
-{
-  "title": "Documentation",
-  "root": true,
-  "pages": ["index", "getting-started", "---Guides---", "deploy"]
-}
-```
-
-Page and folder entries use names without extensions. A value such as `---Guides---` creates a non-clickable separator label. Read [Configure sidebar navigation](/docs/guides/nested-navigation) to add folder landing pages, deeply nested folders, custom links, and `defaultOpen` behavior.
-
-## Configure the site
-
-Use `geistdocs.tsx` to customize the site shell:
-
-```tsx title="geistdocs.tsx"
-export const title = "My Documentation";
-
-export const nav = [
-  { label: "Docs", href: "/docs" },
-  { label: "GitHub", href: "https://github.com/my-org/my-repo" },
-];
-```
-
-Read [Configuration](/docs/configuration) for the full configuration surface.
-
-## Update Geistdocs
-
-For package-based projects, `geistdocs update` updates the `@vercel/geistdocs` package version. It does not overwrite your local content or adapter files. Projects already using a canary version continue to follow the `canary` dist-tag; stable projects follow `latest`.
-
-```bash title="Terminal"
-pnpm exec geistdocs update
-```
-
-Review and test dependency changes before committing.
-
-## Verify and deploy
-
-Run a production build before publishing:
-
-```bash title="Terminal"
-pnpm build
-```
-
-Then follow [Deploy to Vercel](/docs/deployment), including environment-variable setup. Private-package access is required only for `@vercel/geistdocs-private`.
+For OAuth, open the tunnel URL and click **Add to Slack** before running the command. The CLI installation alone doesn’t populate Redis.

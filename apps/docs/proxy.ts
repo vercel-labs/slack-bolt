@@ -6,6 +6,13 @@ const proxy = createProxy({
   config: geistdocsConfig,
   trackMarkdownRequest: trackMdRequest,
   before: () => null,
+  additionalMarkdownRoutes: [
+    {
+      from: "/changelog/page/*path",
+      to: "/[lang]/changelog-pages.mdx/*path",
+    },
+    { from: "/changelog", to: "/[lang]/changelog.md" },
+  ],
 });
 
 export const config = {

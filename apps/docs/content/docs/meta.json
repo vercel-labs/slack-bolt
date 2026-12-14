@@ -1,32 +1,13 @@
 {
-  "title": "Geistdocs Documentation",
-  "description": "Learn how to use and customize Geistdocs",
+  "title": "Slack Bolt on Vercel",
+  "description": "Develop, preview, and deploy Slack Bolt apps on Vercel.",
   "root": true,
   "pages": [
     "index",
     "getting-started",
-    "guides",
-    "env",
+    "oauth",
     "deployment",
-    "migration",
-    "packages",
-    "configuration",
-    "---Internals---",
-    "syntax",
-    "provider",
-    "versioned-docs",
-    "proxy",
-    "---Components---",
-    "...components",
-    "---Features---",
-    "changelog",
-    "...",
-    "---AI---",
-    "open-in-chat",
-    "agent-readiness",
-    "webmcp",
-    "llms-txt",
-    "mixedbread-retrieval",
-    "ask-ai"
+    "preview-deployments",
+    "troubleshooting"
   ]
 }

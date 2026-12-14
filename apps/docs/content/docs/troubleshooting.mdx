@@ -1,0 +1,53 @@
+---
+title: Troubleshoot Slack delivery
+navTitle: Troubleshooting
+description: Find where installation, command delivery, or preview routing stopped.
+type: guide
+summary: Compare Slack app settings, Vercel requests, function invocations, and Bolt responses without logging credentials.
+related:
+  - /docs/getting-started
+  - /docs/deployment
+  - /docs/preview-deployments
+---
+
+Start with the app name, command, and time of the failure. A successful browser install doesn’t prove Slack can reach the events endpoint.
+
+## Slack create finishes but dependencies are missing
+
+`slack create` can exit successfully after npm reports `ETARGET`. Check the installed versions instead of relying on the exit code:
+
+```sh
+npm ls @vercel/slack-bolt @slack/cli-hooks
+npm config get min-release-age
+```
+
+Compare the pinned version’s publication date with your package manager’s minimum age. Wait for eligibility or follow your organization’s exception process. Retry `npm install` and confirm the installed version. If the CLI didn’t add its hooks, run `npm install -D @slack/cli-hooks` and `slack manifest info --source local`.
+
+## Local requests fail
+
+| Symptom | What to check |
+| --- | --- |
+| `ERR_NGROK_334` | Another agent owns the hostname. Stop the old tunnel or use a separate hostname. Don’t pool different Slack apps. |
+| Port already in use | Match the ports, for example `ngrok http 3200` and `PORT=3200 slack run`. |
+| Missing CSS, logo, or fonts | Compare the asset status locally and through ngrok. A tunnel filter that only allows Slack routes can return `404` for page assets. |
+| Next.js reports a blocked dev origin | Add the exact ngrok hostname, without the scheme or port, to [`allowedDevOrigins`](https://nextjs.org/docs/app/api-reference/config/next-config-js/allowedDevOrigins). Restart Next.js. Don’t trust every ngrok hostname. |
+| `500` after editing `.env` | Restart `slack run`. Values passed to Next.js when the CLI starts can outlive an environment file reload. |
+| `401` with `signature mismatch` | Check **Signing Secret** on the app receiving the command. It’s neither **Client ID** nor **Client Secret**. Restart the CLI or redeploy the affected environment. |
+
+## Slack creates the app but can’t install it
+
+If Slack returns `service_limits_exceeded`, run `slack app list`. Slack may have saved the app ID with status **Uninstalled**. Resolve the workspace limit with an admin, then retry `slack app install --app "$APP_ID"` using that ID. Don’t create a duplicate.
+
+## Slack shows HTML instead of a reply
+
+Compare the same request ID in Vercel’s **Requests** and **Function Invocations** views. Look for `POST /api/slack/events`, not the expected redirect from `GET /api/slack/install`.
+
+| Observation | Next step |
+| --- | --- |
+| No request | Check the command’s app, HTTPS domain, and path in Slack. |
+| `302` and no function invocation | Check for a sign-in redirect. Configure [webhook access](/docs/deployment#receive-webhooks-on-protected-production) before debugging Bolt. |
+| `401` in the function | Check the selected app’s signing secret and whether the deployment predates a credential change. |
+| `503` from the proxy | Check `GLOBAL_CONFIG`, the `slackPreviews` item, and the selected hostname. An empty item value `{}` is valid. A missing item isn’t. |
+| Production works but a mapped Preview doesn’t | Check the [Production to Preview rule](/docs/preview-deployments#authorize-production-to-call-protected-previews), deployment hostname, and shared installation settings. |
+
+Retest the command, then click **Check again**. Keep request bodies, query strings, OAuth codes, and tokens out of logs and screenshots.
