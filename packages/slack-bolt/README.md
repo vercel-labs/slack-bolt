@@ -100,6 +100,6 @@ For apps that support multiple workspaces, these receiver options configure [Bol
 
 Start with a Next.js example:
 
-- [Single workspace](https://github.com/vercel-labs/slack-bolt/tree/main/examples/nextjs)
-- [Multiple workspaces with OAuth](https://github.com/vercel-labs/slack-bolt/tree/main/examples/nextjs-oauth)
-- [Preview deployments](https://github.com/vercel-labs/slack-bolt/tree/main/examples/nextjs-preview)
+- [Single workspace](https://github.com/vercel-labs/slack-bolt/tree/main/examples/nextjs): Run a Slack app with a bot token and signing secret
+- [Multiple workspaces with OAuth](https://github.com/vercel-labs/slack-bolt/tree/main/examples/nextjs-oauth): Store an installation for each workspace in Redis
+- [OAuth with preview deployments](https://github.com/vercel-labs/slack-bolt/tree/main/examples/nextjs-preview-deployments): Install in Production, then route `/bolt-preview` and button clicks to trusted previews

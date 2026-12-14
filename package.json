@@ -7,7 +7,7 @@
     "lint": "turbo run lint lint:root",
     "lint:root": "pnpm run format:root --check",
     "lint:fix": "turbo run lint:fix format:root",
-    "format:root": "oxfmt '*.json' 'pnpm-workspace.yaml' '.github/**/*.yml' 'tests/consumer/*.{json,mts}' '.changeset/*.json' '.vscode/*.json' 'packages/*/*.{json,mjs}' 'examples/*/*.{json,ts,mjs}'",
+    "format:root": "oxfmt '*.json' '!skills-lock.json' 'pnpm-workspace.yaml' '.github/**/*.yml' '.github/workflows/*.mjs' 'tests/consumer/*.{json,mts}' '.changeset/*.json' '.vscode/*.json' 'packages/*/*.{json,mjs}' 'examples/*/*.{json,ts,mjs}' '!examples/*/next-env.d.ts'",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
     "test:watch": "turbo run test:watch",

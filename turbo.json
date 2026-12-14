@@ -41,6 +41,7 @@
         "!skills-lock.json",
         "pnpm-workspace.yaml",
         ".github/**/*.yml",
+        ".github/workflows/*.mjs",
         "tests/consumer/*.{json,mts}",
         ".changeset/*.json",
         ".vscode/*.json",
@@ -127,17 +128,35 @@
       "inputs": ["$TURBO_DEFAULT$", "!*.md"],
       "tags": ["ci"]
     },
-    "slack-bolt-with-next-preview#dev": {
+    "slack-bolt-with-next-preview-deployments#dev": {
       "dependsOn": ["@vercel/slack-bolt#build"],
       "cache": false,
       "persistent": true,
-      "passThroughEnv": ["SLACK_SIGNING_SECRET"]
+      "passThroughEnv": [
+        "SLACK_SIGNING_SECRET",
+        "SLACK_CLIENT_ID",
+        "SLACK_CLIENT_SECRET",
+        "SLACK_STATE_SECRET",
+        "TOKEN_ENCRYPTION_SECRET",
+        "UPSTASH_REDIS_REST_URL",
+        "UPSTASH_REDIS_REST_TOKEN",
+        "KV_REST_API_URL",
+        "KV_REST_API_TOKEN"
+      ]
     },
-    "slack-bolt-with-next-preview#build": {
+    "slack-bolt-with-next-preview-deployments#build": {
       "dependsOn": ["@vercel/slack-bolt#build", "typecheck"],
       "outputs": [".next/**", "!.next/cache/**", "!.next/dev/**"],
       "env": [
         "SLACK_SIGNING_SECRET",
+        "SLACK_CLIENT_ID",
+        "SLACK_CLIENT_SECRET",
+        "SLACK_STATE_SECRET",
+        "TOKEN_ENCRYPTION_SECRET",
+        "UPSTASH_REDIS_REST_URL",
+        "UPSTASH_REDIS_REST_TOKEN",
+        "KV_REST_API_URL",
+        "KV_REST_API_TOKEN",
         "GLOBAL_CONFIG",
         "SLACK_TRUSTED_SOURCES",
         "VERCEL_ENV",
@@ -154,7 +173,7 @@
       ],
       "tags": ["ci"]
     },
-    "slack-bolt-with-next-preview#typecheck": {
+    "slack-bolt-with-next-preview-deployments#typecheck": {
       "description": "Check TypeScript against built workspace dependencies",
       "dependsOn": ["@vercel/slack-bolt#build"],
       "inputs": ["$TURBO_DEFAULT$", "!*.md"],

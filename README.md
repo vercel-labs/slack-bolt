@@ -23,13 +23,13 @@ Each Next.js example is a standalone app. Open its README to deploy it to Vercel
 
 - [Single workspace](./examples/nextjs): Run a Slack app with a bot token and signing secret
 - [Multiple workspaces with OAuth](./examples/nextjs-oauth): Store an installation for each workspace in Redis
-- [Preview deployments](./examples/nextjs-preview): Route requests by workspace or user with Next.js Proxy and Vercel Global Config
+- [OAuth with preview deployments](./examples/nextjs-preview-deployments): Install in Production, then route `/bolt-preview` and button clicks to trusted previews
 
 ## Develop against the local receiver
 
 In a full checkout, pnpm links the examples to `packages/slack-bolt` instead of installing the published receiver. Use Node.js 22.19.0 or later and pnpm 11. From the repository root, run `pnpm install`, then configure `.env.local` in your chosen example as described in its README.
 
-Run these commands for the single-workspace example. Substitute `nextjs-oauth` or `nextjs-preview` for the other examples. Turbo builds the receiver before starting Next.js.
+Run these commands for the single-workspace example. Substitute `nextjs-oauth` or `nextjs-preview-deployments` for the other examples. Turbo builds the receiver before starting Next.js.
 
 ```sh
 cd examples/nextjs

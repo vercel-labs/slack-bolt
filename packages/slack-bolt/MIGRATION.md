@@ -93,7 +93,7 @@ V2 no longer creates or deletes Slack apps per branch. Don’t run v1’s `--cle
 1. Check Slack apps and Vercel branch overrides separately. An app can remain after v1 removes its `SLACK_APP_ID`. Confirm the URLs of the app you’ll keep and replace stale overrides.
 2. After [verification](#verify-the-upgrade), retire only unused branch apps, installations and overrides. Revoke only unused tokens and protection bypasses dedicated to the old build.
 
-The [Next.js preview example](../../examples/nextjs-preview) uses one test app with stable Production URLs. Its proxy verifies signatures and routes slash commands and `block_actions`, not Events API or OAuth requests. Switch previews by user or workspace in Vercel Global Config without redeploying. Restrict config writes and share `SLACK_SIGNING_SECRET` only with trusted previews.
+The [Next.js preview deployments example](../../examples/nextjs-preview-deployments) keeps OAuth install, redirect and event requests on Production. Its proxy verifies signatures and routes `/bolt-preview` and `block_actions` to trusted previews through Global Config. Leave `slackPreviews` empty to keep everyone on Production, and restrict config writes to trusted operators.
 
 ## Update custom receiver options
 
@@ -105,7 +105,7 @@ The [Next.js preview example](../../examples/nextjs-preview) uses one test app w
 | `receiver.stop()` | Remove it, `app.start()` and `app.stop()` from Vercel Functions. Vercel manages the server. |
 | `ackTimeoutMs` | Rename it to `unhandledRequestTimeoutMillis`. This changes the timer, not the [timeout response](#customize-the-acknowledgment-timeout-response). |
 | `customPropertiesExtractor(request, body)` | The only argument is a buffered Node.js request. Use `request.headers["x-request-id"]` and `request.rawBody`. Keep the extractor synchronous and catch errors inside it to avoid [unhandled rejections in Bolt](https://github.com/slackapi/bolt-js/issues/3212). |
-| `beforeProcess` | Read `body` in `app.use()` after authorization, then call `await next()`. Bolt acknowledges ordinary Events API requests before middleware runs. To forward or respond earlier, verify Slack’s signature in your route or [proxy](../../examples/nextjs-preview/src/proxy.ts) first. Forward the original signed body unchanged. |
+| `beforeProcess` | Read `body` in `app.use()` after authorization, then call `await next()`. Bolt acknowledges ordinary Events API requests before middleware runs. To forward or respond earlier, verify Slack’s signature in your route or [proxy](../../examples/nextjs-preview-deployments/src/proxy.ts) first. Forward the original signed body unchanged. |
 | `receiver.getLogger()` | Pass your own `logger`, keep a reference and set its level directly. |
 | `receiver.handleError()` | Catch route errors locally. Use an async `processEventErrorHandler` for `app.processEvent()` rejections. If `!response.headersSent`, end the Node.js response and return `true` when handled. |
 
