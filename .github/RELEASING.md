@@ -1,51 +1,24 @@
-# Releasing `@vercel/slack-bolt`
+# Release `@vercel/slack-bolt`
 
-`main` is trunk. Pushes and merges only keep the Changesets version PR current. They do not publish.
+Merge feature PRs into `main` when they’re ready. Changesets updates the version PR as changes accumulate. Leave that PR open until you’re ready to publish to npm.
 
-## Manual release runs
+## Try a canary or release candidate
 
-Run **Actions → Release** on `main`.
+1. Open **Actions → Release → Run workflow** on `main`. Choose `canary` or `rc`.
+2. Leave **Verify the release without publishing** checked to preview the version and run the compatibility matrix.
+3. To publish, run the workflow again on the same commit with that box unchecked. Approve the `canary` environment when prompted.
 
-| Channel | Dry run (safe) | Publish (manual) | npm tag |
-| --- | --- | --- | --- |
-| canary | `channel=canary`, `dryRun=true` | `channel=canary`, `dryRun=false` | `canary` |
-| rc | `channel=rc`, `dryRun=true` | `channel=rc`, `dryRun=false` | `rc` |
-| stable | `channel=stable`, `dryRun=true` | `channel=stable`, `dryRun=false` on the merged version-PR SHA | `latest` |
+The workflow applies pending changesets in CI and numbers each channel independently. The first numbered v2 builds are `2.0.0-canary.3` and `2.0.0-rc.1`. Neither updates `latest`. RCs also get a GitHub prerelease.
 
-A dry run never publishes. `dryRun` defaults to `true`, so the release owner must uncheck it (set `dryRun=false`) to publish.
+Install the exact version from the workflow summary to test it. Older timestamped canaries sort above `.3` in SemVer, so avoid caret ranges. Package managers may delay newly published versions.
 
-Canary and RC numbers are automatic. You do not enter a number. For `2.0.0`, canary advances from `.3` to `.4`; RC starts at `.1` and increments independently.
+## Publish stable
 
-## Cutover and safety checks
+Review the version and changelog in `changeset-release/main`. If the receiver changed since the last RC, test another candidate. You can preview the stable build with a `stable` dry run.
 
-- Set repository variable `RELEASE_OWNER=malewis5`
-- Allow branch `main` in the `release` environment only after the manual-only workflow is live
-- Do not move `main` between merging `changeset-release/main` and stable dispatch
+**Merging the version PR triggers publication.** GitHub Actions tests the packed tarball, publishes it to `latest` if the checks pass, then creates the GitHub release. No second dispatch is required.
 
-Stable publish must target the exact merge commit of `changeset-release/main`.
+For the v2 launch:
 
-Timestamped legacy canaries sort higher than low numeric canaries. For prerelease installs, use `@canary` or an exact version with `--save-exact`.
-
-## Before stable
-
-- Update install docs:
-  - `packages/slack-bolt/README.md`: `pnpm add @slack/bolt @vercel/slack-bolt`
-  - `packages/slack-bolt/MIGRATION.md`: `pnpm add @vercel/slack-bolt@2`
-- Remove the prerelease notice from `packages/slack-bolt/README.md`
-- If receiver inputs changed since the approved RC, cut and test a new RC first
-
-## After stable confirms
-
-- Remove prerelease notices in `README.md` and `examples/*/README.md`
-- Switch `examples/*/package.json` from `"@vercel/slack-bolt": "canary"` to `"latest"`
-
-## Verify what users resolve
-
-Package-age policies can delay tag visibility. Compare the installed version with the intended release.
-
-```bash
-npm view @vercel/slack-bolt dist-tags --json
-tmp=$(mktemp -d)
-npm install --prefix "$tmp" --ignore-scripts --save-exact @vercel/slack-bolt@canary
-npm ls --prefix "$tmp" @vercel/slack-bolt
-```
+- Before merging the version PR, remove the prerelease notice from the package README and restore the stable install commands there and in `MIGRATION.md`.
+- After `npm view @vercel/slack-bolt dist-tags --json` confirms `latest` is `2.0.0`, switch the examples from `canary` to `latest` and remove the root and example prerelease notices.

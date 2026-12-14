@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       channel:
-        description: Release channel
+        description: Release channel (stable is dry-run only; merge the version PR to publish)
         type: choice
         options: [canary, rc, stable]
         required: true
@@ -20,51 +20,47 @@ on:
 permissions:
   contents: read
 
-# Release runs must queue, not replace each other, so a later push cannot
-# interrupt a pending version-PR update or publish attempt.
+# A later push must not replace a pending version-PR merge.
 concurrency:
-  group: release
+  group: release-${{ inputs.channel || 'stable' }}
   queue: max
 
 jobs:
   plan:
     runs-on: ubuntu-latest
     permissions:
-      contents: read
       pull-requests: read
     outputs:
       channel: ${{ steps.plan.outputs.channel }}
-      snapshot: ${{ steps.plan.outputs.snapshot }}
-      version-pr: ${{ steps.plan.outputs.version-pr }}
-      publish: ${{ steps.plan.outputs.publish }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
       - id: plan
         env:
           GH_TOKEN: ${{ github.token }}
           CHANNEL: ${{ inputs.channel }}
           DRY_RUN: ${{ inputs.dryRun }}
-          RAW_DRY_RUN: ${{ github.event.inputs.dryRun }}
-          TRIGGERING_ACTOR: ${{ github.triggering_actor }}
-          RELEASE_OWNER: ${{ vars.RELEASE_OWNER }}
         run: |
           set -eo pipefail
-
-          merged=false
-          if [[ $GITHUB_EVENT_NAME == workflow_dispatch && $CHANNEL == stable ]]; then
-            # Stable publishes are manual-only and must target the exact merge commit
-            # from the same-repository Changesets version PR into main.
-            merged=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" | node .github/workflows/release-helper.mjs merged-version-pr)
+          if [[ $GITHUB_EVENT_NAME == push ]]; then
+            # No pending changesets does not imply that a release PR was merged.
+            merged=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" | jq 'any(.[];
+              .merged_at != null and .merge_commit_sha == env.GITHUB_SHA and
+              .base.ref == "main" and .head.repo.full_name == env.GITHUB_REPOSITORY and
+              .head.ref == "changeset-release/main")')
+            if [[ $merged == true ]]; then echo 'channel=stable' >> "$GITHUB_OUTPUT"; fi
+            exit 0
           fi
 
-          export MERGED_VERSION_PR=$merged
-          node .github/workflows/release-helper.mjs plan >> "$GITHUB_OUTPUT"
+          if [[ $DRY_RUN != true ]]; then
+            case "$CHANNEL:$GITHUB_REF" in
+              canary:refs/heads/main|rc:refs/heads/main) ;;
+              *) echo '::error::Only canaries and RCs from main can be published manually.'; exit 1 ;;
+            esac
+          fi
+          echo "channel=$CHANNEL" >> "$GITHUB_OUTPUT"
 
   version-pr:
     needs: plan
-    if: github.event_name == 'push' && needs.plan.outputs.version-pr == 'true'
+    if: github.event_name == 'push' && !needs.plan.outputs.channel
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -89,28 +85,29 @@ jobs:
     if: needs.plan.outputs.channel != ''
     uses: ./.github/workflows/compatibility.yml
     with:
-      # Stable version-PR merge SHAs are already versioned; pre-merge dry runs use
-      # snapshot=stable to apply pending changesets without committing.
-      snapshot: ${{ needs.plan.outputs.snapshot }}
+      # A merged version PR already contains its final version and changelog.
+      snapshot: ${{ inputs.channel || '' }}
 
   summary:
     needs: [plan, verify]
-    if: needs.plan.outputs.channel != ''
     runs-on: ubuntu-latest
     outputs:
       tag: ${{ steps.summary.outputs.tag }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
       - id: summary
         env:
           CHANNEL: ${{ needs.plan.outputs.channel }}
           VERSION: ${{ needs.verify.outputs.version }}
           DRY_RUN: ${{ inputs.dryRun || false }}
         run: |
-          set -eo pipefail
-          tag=$(node .github/workflows/release-helper.mjs tag)
+          if [[ $CHANNEL =~ ^(canary|rc)$ && $VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+-${CHANNEL}\.[1-9][0-9]*$ ]]; then
+            tag=$CHANNEL
+          elif [[ $CHANNEL == stable && $VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            tag=latest
+          else
+            echo "::error::Unexpected $CHANNEL version: $VERSION"
+            exit 1
+          fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           {
             echo "### Verified @vercel/slack-bolt@$VERSION"
@@ -124,7 +121,10 @@ jobs:
 
   publish:
     needs: [plan, verify, summary]
-    if: github.event_name == 'workflow_dispatch' && github.event.inputs.dryRun == 'false' && github.actor == vars.RELEASE_OWNER && github.triggering_actor == vars.RELEASE_OWNER && needs.plan.outputs.publish == 'true'
+    if: |
+      (github.event_name == 'push' && needs.plan.outputs.channel == 'stable') ||
+      (github.event_name == 'workflow_dispatch' && github.event.inputs.dryRun == 'false' &&
+       (inputs.channel == 'canary' || inputs.channel == 'rc'))
     runs-on: ubuntu-latest
     environment: ${{ needs.plan.outputs.channel == 'stable' && 'release' || 'canary' }}
     permissions:
@@ -145,7 +145,7 @@ jobs:
 
   github-release:
     needs: [plan, publish, verify]
-    if: always() && github.event_name == 'workflow_dispatch' && github.event.inputs.dryRun == 'false' && github.actor == vars.RELEASE_OWNER && github.triggering_actor == vars.RELEASE_OWNER && needs.publish.result == 'success' && (needs.plan.outputs.channel == 'stable' || needs.plan.outputs.channel == 'rc')
+    if: needs.publish.result == 'success' && (needs.plan.outputs.channel == 'stable' || needs.plan.outputs.channel == 'rc')
     runs-on: ubuntu-latest
     permissions:
       contents: write
