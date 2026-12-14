@@ -12,6 +12,13 @@ export async function proxy(request: Request) {
     return NextResponse.next();
   }
 
+  // Only signed form posts (slash commands and buttons) can route to Preview.
+  // Bolt verifies everything else itself, including Slack's unsigned SSL check.
+  const routable =
+    request.headers.has("x-slack-signature") &&
+    request.headers.get("content-type") === "application/x-www-form-urlencoded";
+  if (!routable) return NextResponse.next();
+
   const signingSecret = process.env.SLACK_SIGNING_SECRET;
   if (!signingSecret)
     return new Response("Slack is not configured", { status: 503 });
