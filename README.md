@@ -21,6 +21,6 @@ Slack’s guides for Bolt for JavaScript:
 
 Start from a Next.js example in this repository:
 
-- [Single workspace](./examples/nextjs): Bot token and signing secret setup
-- [Multiple workspaces](./examples/nextjs-oauth): OAuth setup for installing across workspaces
-- [Preview deployments](./examples/nextjs-preview): Route Slack requests by workspace and user with Next.js Proxy and Vercel Global Config
+- [Single workspace](./examples/nextjs): Run a Slack app with a bot token and signing secret
+- [Multiple workspaces with OAuth](./examples/nextjs-oauth): Store an installation for each workspace in Redis
+- [Preview deployments](./examples/nextjs-preview): Route requests by workspace or user with Next.js Proxy and Vercel Global Config

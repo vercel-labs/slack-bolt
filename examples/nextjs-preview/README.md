@@ -4,17 +4,12 @@ Test a preview yourself or send an entire Slack workspace to it without changing
 
 The [Bolt app](./src/bolt/app.ts) verifies the original Slack signature on the selected deployment. It uses `ack()` and `respond()` rather than the Slack Web API, so you don't need a bot token.
 
-## Deploy
+## Deploy to Vercel
 
-1. Import this repository into a dedicated Vercel project. Set **Root Directory** to `examples/nextjs-preview`, include source files outside the root directory, and expose system environment variables. Use this **Build Command**:
-
-   ```sh
-   cd ../.. && pnpm --filter @vercel/slack-bolt build && pnpm --filter slack-bolt-with-next-preview build
-   ```
-
+1. [Import the repository](https://vercel.com/new) into a dedicated Vercel project. Set **Root Directory** to `examples/nextjs-preview`, include files outside the root directory, expose system environment variables, and set **Build Command** to `pnpm --filter @vercel/slack-bolt build && pnpm build`. See [`.env.example`](./.env.example) for the variable names.
 2. Create a Global Config store with `{"slackPreviews": {}}`. Set its read-only connection string as `GLOBAL_CONFIG` in **Production only**. Limit write access to trusted operators: this store determines where signed Slack requests go.
 3. For protected previews, open **Settings → Deployment Protection → Trusted Sources → Vercel Projects**. Customize this project's self-access, keep the existing rules and add Production → Preview. Enable Secure Backend Access with OIDC Federation and set `SLACK_TRUSTED_SOURCES=1` in Production. Leave the production domain reachable by Slack. See [Trusted Sources](https://vercel.com/docs/deployment-protection/methods-to-bypass-deployment-protection/trusted-sources).
-4. Replace both `https://example.com` origins in [manifest.json](./manifest.json) with your stable production origin. [Create a Slack app](https://api.slack.com/apps/new) from that manifest and install it in a test workspace. Set **Basic Information → Signing Secret** as `SLACK_SIGNING_SECRET` in both Production and Preview. Only deploy trusted code: every preview with this secret can sign requests for this Slack app.
+4. In a copy of [manifest.json](./manifest.json), replace both `https://example.com` origins with your stable production origin, without a trailing slash. Keep both `/api/slack/events` paths. [Create a Slack app](https://api.slack.com/apps/new) from that manifest and install it in a test workspace. Set **Basic Information → Signing Secret** as `SLACK_SIGNING_SECRET` in both Production and Preview. Only deploy trusted code: every preview with this secret can sign requests for this Slack app.
 5. Deploy Production and a Preview. Redeploy both after changing the secret. Switching routes doesn't require a redeploy.
 
 ## Try it in Slack
@@ -63,14 +58,16 @@ Each button click uses the current route for the person clicking. Restore `{"sla
 
 This example routes slash commands and Block Kit buttons for workspace installations, not organization-wide installs. For reusable tester groups or staged rollouts, you could instead evaluate [Vercel Flags](https://vercel.com/docs/flags/vercel-flags/dashboard/entities) in the production proxy with `team.id` and `user.id` from the verified payload. Keep the destination checks before forwarding.
 
-## Local development
+## Run locally
 
-From the repository root with Node.js 22.19+ and pnpm 11:
+Use Node.js 22.19.0 or later and pnpm 11. Clone the full repository to build the [local receiver](../../packages/slack-bolt). Run the remaining commands from the repository root.
 
 ```sh
+git clone https://github.com/vercel-labs/slack-bolt.git
+cd slack-bolt
 pnpm install
 pnpm --filter @vercel/slack-bolt build
-pnpm --filter slack-bolt-with-next-preview dev
+cp examples/nextjs-preview/.env.example examples/nextjs-preview/.env.local
 ```
 
-Set `SLACK_SIGNING_SECRET` in `examples/nextjs-preview/.env.local` to handle signed requests locally. Development and Preview handle requests directly; only Production reads Global Config.
+Set `SLACK_SIGNING_SECRET` in `examples/nextjs-preview/.env.local` before running `pnpm --filter slack-bolt-with-next-preview dev`. Development and Preview handle requests directly; only Production reads Global Config.
