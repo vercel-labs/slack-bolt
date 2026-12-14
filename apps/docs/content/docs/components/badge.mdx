@@ -1,0 +1,43 @@
+---
+title: Badge
+description: Render compact status and category labels
+type: reference
+summary: Import Badge from the package component subpath for labels outside authored MDX.
+related:
+  - /docs/components
+---
+
+import { Badge } from "@vercel/geistdocs/components/badge";
+
+<div className="not-prose my-6 flex min-h-32 items-center justify-center rounded-lg border border-gray-400 bg-background-100 p-6">
+  <Badge variant="blue">New</Badge>
+</div>
+
+Import `Badge` from the selected Geistdocs package:
+
+```tsx
+import { Badge } from "@vercel/geistdocs/components/badge";
+
+export function Status() {
+  return <Badge variant="blue">New</Badge>;
+}
+```
+
+The public variant supports `gray`, `blue`, `red`, `amber`, and `green` tones. The private package resolves the component through Geistcn.
+
+## Sidebar API method badges
+
+Set `badge: GET` (or another method) in a page's frontmatter to show a badge beside its sidebar label. Geistdocs uses these colors for API methods:
+
+[View all method badges in the sidebar](/docs/components/api-methods).
+
+<div className="not-prose my-6 flex flex-wrap gap-2 rounded-lg border border-gray-400 bg-background-100 p-6">
+  <Badge className="normal-case" contrast="low" size="sm" variant="green">GET</Badge>
+  <Badge className="normal-case" contrast="low" size="sm" variant="blue">POST</Badge>
+  <Badge className="normal-case" contrast="low" size="sm" variant="amber">PUT</Badge>
+  <Badge className="normal-case" contrast="low" size="sm" variant="amber">PATCH</Badge>
+  <Badge className="normal-case" contrast="low" size="sm" variant="red">DELETE</Badge>
+  <Badge className="normal-case" contrast="low" size="sm" variant="red">DEL</Badge>
+  <Badge className="normal-case" contrast="low" size="sm" variant="gray">HEAD</Badge>
+  <Badge className="normal-case" contrast="low" size="sm" variant="gray">OPTIONS</Badge>
+</div>

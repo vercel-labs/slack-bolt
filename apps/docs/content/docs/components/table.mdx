@@ -1,0 +1,55 @@
+---
+title: Table
+description: Render responsive tables with documentation styling
+type: reference
+summary: Use Table with semantic HTML table elements in application TSX and custom documentation components.
+related:
+  - /docs/components
+  - /docs/syntax
+---
+
+import { Table } from "@vercel/geistdocs/components/table";
+
+<Table>
+  <thead>
+    <tr>
+      <th scope="col">Runtime</th>
+      <th scope="col">Region</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Node.js</td>
+      <td>Washington, D.C., USA</td>
+    </tr>
+    <tr>
+      <td>Edge</td>
+      <td>Global</td>
+    </tr>
+  </tbody>
+</Table>
+
+```tsx
+import { Table } from "@vercel/geistdocs/components/table";
+
+export function RuntimeTable() {
+  return (
+    <Table>
+      <thead>
+        <tr>
+          <th scope="col">Runtime</th>
+          <th scope="col">Region</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Node.js</td>
+          <td>Washington, D.C., USA</td>
+        </tr>
+      </tbody>
+    </Table>
+  );
+}
+```
+
+`Table` adds Geistdocs typography and horizontal overflow behavior around a native table. It is also included in the default MDX component map, so lowercase Markdown tables receive the same presentation automatically.
