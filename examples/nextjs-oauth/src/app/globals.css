@@ -1,0 +1,119 @@
+:root {
+  color-scheme: light dark;
+  --paper: light-dark(#fff, #000);
+  --ink: light-dark(#171717, #ededed);
+  --muted: light-dark(#4d4d4d, #a1a1a1);
+  --line: light-dark(#eaeaea, #2e2e2e);
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+}
+
+main {
+  box-sizing: border-box;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  min-height: 100svh;
+  padding: 4rem 1.5rem;
+  text-align: center;
+}
+
+@media (prefers-color-scheme: dark) {
+  img {
+    filter: invert(1);
+  }
+}
+
+h1 {
+  margin: 2.5rem 0 1rem;
+  font-size: 3rem;
+  font-weight: 450;
+  line-height: 1.16;
+  letter-spacing: -0.06em;
+  text-wrap: balance;
+}
+
+p {
+  max-width: 25rem;
+  margin: 0;
+  color: var(--muted);
+  font-size: 1.125rem;
+  line-height: 1.55;
+  text-wrap: balance;
+}
+
+code {
+  color: var(--ink);
+  font:
+    500 1rem var(--font-mono),
+    monospace;
+  white-space: nowrap;
+  user-select: all;
+}
+
+.actions {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 2rem;
+}
+
+.actions > * {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  box-sizing: border-box;
+  min-width: 9.25rem;
+  min-height: 2.5rem;
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.actions > :hover {
+  border-color: var(--muted);
+}
+
+.actions > :focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 4px;
+}
+
+.actions .primary {
+  background: var(--ink);
+  color: var(--paper);
+  border-color: transparent;
+}
+
+.actions .primary:hover {
+  background: light-dark(#383838, #ccc);
+}
+
+@media (max-width: 36rem) {
+  h1 {
+    font-size: 2.5rem;
+    line-height: 1;
+  }
+}
+
+@media (pointer: coarse) {
+  .actions > * {
+    min-height: 2.75rem;
+  }
+}

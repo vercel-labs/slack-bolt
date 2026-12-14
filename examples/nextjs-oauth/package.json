@@ -1,0 +1,29 @@
+{
+  "name": "slack-bolt-with-next-oauth",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "next typegen && tsc --noEmit",
+    "lint": "oxlint src && oxfmt --check src",
+    "lint:fix": "oxlint --fix src && oxfmt src"
+  },
+  "dependencies": {
+    "@slack/bolt": "^5.2.0",
+    "@upstash/redis": "^1.41.1",
+    "@vercel/slack-bolt": "canary",
+    "next": "16.5.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "oxfmt": "0.82.0",
+    "oxlint": "1.97.0",
+    "typescript": "7.0.2"
+  }
+}

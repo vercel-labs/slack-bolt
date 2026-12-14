@@ -1,59 +1,7 @@
 {
   "name": "@vercel/slack-bolt",
   "version": "1.7.9",
-  "description": "A Vercel receiver for building Slack apps with Bolt and deploying them to Vercel",
-  "main": "./dist/index.js",
-  "types": "./dist/index.d.ts",
-  "type": "commonjs",
-  "bin": {
-    "vercel-slack": "./bin/vercel-slack.js"
-  },
-  "exports": {
-    ".": {
-      "types": {
-        "import": "./dist/index.d.mts",
-        "require": "./dist/index.d.ts"
-      },
-      "import": "./dist/index.mjs",
-      "require": "./dist/index.js"
-    },
-    "./preview": {
-      "types": {
-        "import": "./dist/preview.d.mts",
-        "require": "./dist/preview.d.ts"
-      },
-      "import": "./dist/preview.mjs",
-      "require": "./dist/preview.js"
-    }
-  },
-  "typesVersions": {
-    "*": {
-      "preview": [
-        "./dist/preview.d.ts"
-      ]
-    }
-  },
-  "files": [
-    "bin",
-    "dist"
-  ],
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/vercel-labs/slack-bolt"
-  },
-  "bugs": {
-    "url": "https://github.com/vercel-labs/slack-bolt/issues"
-  },
-  "scripts": {
-    "build": "tsdown",
-    "dev": "tsdown --watch",
-    "typecheck": "tsc --noEmit",
-    "test": "vitest run",
-    "test:watch": "vitest watch",
-    "lint": "oxlint src && oxfmt --check src",
-    "lint:fix": "oxlint --fix src && oxfmt src",
-    "attw": "attw --pack ."
-  },
+  "description": "Run Slack Bolt apps on Vercel with waitUntil support.",
   "keywords": [
     "vercel",
     "bolt",
@@ -61,36 +9,65 @@
   ],
   "author": "Vercel",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/vercel-labs/slack-bolt.git",
+    "directory": "packages/slack-bolt"
+  },
+  "homepage": "https://github.com/vercel-labs/slack-bolt/tree/main/packages/slack-bolt#readme",
+  "bugs": {
+    "url": "https://github.com/vercel-labs/slack-bolt/issues"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "files": [
+    "dist"
+  ],
+  "main": "./dist/index.cjs",
+  "types": "./dist/index.d.cts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    }
+  },
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "scripts": {
+    "build": "tsdown",
+    "dev": "tsdown --watch --no-clean",
+    "typecheck": "tsc",
+    "test": "vitest run --coverage --coverage.reporter=text",
+    "test:watch": "vitest watch",
+    "lint": "oxlint src && oxfmt --check src",
+    "lint:fix": "oxlint --fix src && oxfmt src",
+    "attw": "attw --pack ."
+  },
+  "peerDependencies": {
+    "@slack/bolt": "^4.7.3 || ^5.0.0"
+  },
   "dependencies": {
-    "@slack/logger": "^5.0.0",
-    "@slack/oauth": "3.0.5",
-    "@vercel/functions": "^3.12.3",
-    "commander": "^14.0.3",
-    "yaml": "^2.9.1",
-    "zod": "^4.6.7"
+    "@vercel/functions": "^3.12.3"
   },
   "devDependencies": {
-    "@arethetypeswrong/cli": "^0.18.5",
-    "@slack/bolt": "^5.2.0",
+    "@arethetypeswrong/cli": "0.18.5",
+    "@slack/bolt": "5.2.0",
     "@types/node": "catalog:",
     "@vitest/coverage-v8": "5.1.2",
     "oxfmt": "catalog:",
     "oxlint": "catalog:",
-    "tsdown": "^0.23.10",
+    "srvx": "1.0.10",
+    "tsdown": "0.23.10",
     "typescript": "catalog:",
-    "vite": "^8.4.2",
+    "vite": "8.4.2",
     "vitest": "5.1.2"
-  },
-  "peerDependencies": {
-    "@slack/bolt": "^4.4.0 || ^5.0.0"
-  },
-  "peerDependenciesMeta": {
-    "@slack/bolt": {
-      "optional": false
-    }
-  },
-  "engines": {
-    "node": ">=22.0.0"
   },
   "publishConfig": {
     "access": "public"

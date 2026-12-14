@@ -1,0 +1,11 @@
+{
+  "compilerOptions": {
+    "target": "ES2024",
+    "lib": ["ES2024"],
+    "types": ["node"],
+    "module": "NodeNext",
+    "strict": true,
+    "skipLibCheck": false
+  },
+  "include": ["index.mts", "index.cts"]
+}

@@ -2,54 +2,173 @@ name: Release
 
 on:
   push:
-    branches:
-      - master
+    branches: [main]
   workflow_dispatch:
-
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-
-env:
-  TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
-  TURBO_TEAM: ${{ secrets.TURBO_TEAM }}
+    inputs:
+      channel:
+        description: Release channel (stable is dry-run only; merge the version PR to publish)
+        type: choice
+        options: [canary, rc, stable]
+        required: true
+        default: canary
+      dryRun:
+        description: Verify the release without publishing
+        type: boolean
+        required: true
+        default: true
 
 permissions:
-  contents: write
-  pull-requests: write
-  id-token: write
+  contents: read
+
+# A later push must not replace a pending version-PR merge.
+concurrency:
+  group: release-${{ inputs.channel || 'stable' }}
+  queue: max
 
 jobs:
-  release:
-    name: Release
+  plan:
     runs-on: ubuntu-latest
-    environment: release
+    permissions:
+      pull-requests: read
+    outputs:
+      channel: ${{ steps.plan.outputs.channel }}
     steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHANNEL: ${{ inputs.channel }}
+          DRY_RUN: ${{ inputs.dryRun }}
+        run: |
+          set -eo pipefail
+          if [[ $GITHUB_EVENT_NAME == push ]]; then
+            # No pending changesets does not imply that a release PR was merged.
+            merged=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" | jq 'any(.[];
+              .merged_at != null and .merge_commit_sha == env.GITHUB_SHA and
+              .base.ref == "main" and .head.repo.full_name == env.GITHUB_REPOSITORY and
+              .head.ref == "changeset-release/main")')
+            if [[ $merged == true ]]; then echo 'channel=stable' >> "$GITHUB_OUTPUT"; fi
+            exit 0
+          fi
 
-      - name: Setup Node.js
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+          if [[ $DRY_RUN != true ]]; then
+            case "$CHANNEL:$GITHUB_REF" in
+              canary:refs/heads/main|rc:refs/heads/main) ;;
+              *) echo '::error::Only canaries and RCs from main can be published manually.'; exit 1 ;;
+            esac
+          fi
+          echo "channel=$CHANNEL" >> "$GITHUB_OUTPUT"
+
+  version-pr:
+    needs: plan
+    if: github.event_name == 'push' && !needs.plan.outputs.channel
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
-          registry-url: "https://registry.npmjs.org"
-
-      - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.0.10
-        name: Install pnpm
-        id: pnpm-setup
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - run: pnpm install --frozen-lockfile
+      - uses: changesets/action@a45c4d594aa4e2c509dc14a9f2b3b67ba3780d0d # v1.9.0
         with:
-          run_install: false
-
-      - name: Install Dependencies
-        id: pnpm-install
-        run: pnpm install --frozen-lockfile
-
-      - name: Create Release PR or Publish Packages
-        uses: changesets/action@a45c4d594aa4e2c509dc14a9f2b3b67ba3780d0d # v1.9.0
-        with:
-          publish: pnpm release
-          version: pnpm version-packages
           commit: "chore: update package versions"
           title: "chore: update package versions"
           commitMode: github-api
+
+  verify:
+    needs: plan
+    if: needs.plan.outputs.channel != ''
+    uses: ./.github/workflows/compatibility.yml
+    with:
+      # A merged version PR already contains its final version and changelog.
+      snapshot: ${{ inputs.channel || '' }}
+
+  summary:
+    needs: [plan, verify]
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.summary.outputs.tag }}
+    steps:
+      - id: summary
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CHANNEL: ${{ needs.plan.outputs.channel }}
+          VERSION: ${{ needs.verify.outputs.version }}
+          DRY_RUN: ${{ inputs.dryRun || false }}
+        run: |
+          if [[ $CHANNEL =~ ^(canary|rc)$ && $VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+-${CHANNEL}\.[1-9][0-9]*$ ]]; then
+            tag=$CHANNEL
+          elif [[ $CHANNEL == stable && $VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            tag=latest
+          else
+            echo "::error::Unexpected $CHANNEL version: $VERSION"
+            exit 1
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          {
+            echo "### Verified @vercel/slack-bolt@$VERSION"
+            echo "Commit: $GITHUB_SHA · Channel: $CHANNEL · Dry run: $DRY_RUN"
+            echo
+            echo '```sh'
+            echo "npm install --save-exact @vercel/slack-bolt@$tag"
+            echo "npm install --save-exact @vercel/slack-bolt@$VERSION"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  publish:
+    needs: [plan, verify, summary]
+    if: |
+      (github.event_name == 'push' && needs.plan.outputs.channel == 'stable') ||
+      (github.event_name == 'workflow_dispatch' && github.event.inputs.dryRun == 'false' &&
+       (inputs.channel == 'canary' || inputs.channel == 'rc'))
+    runs-on: ubuntu-latest
+    environment: ${{ needs.plan.outputs.channel == 'stable' && 'release' || 'canary' }}
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.verify.outputs.artifact-id }}
+      - name: Publish the tested tarball via npm trusted publishing
+        env:
+          TAG: ${{ needs.summary.outputs.tag }}
+        run: npm publish ./receiver.tgz --tag "$TAG" --access public --ignore-scripts
+
+  github-release:
+    needs: [plan, publish, verify]
+    if: needs.publish.result == 'success' && (needs.plan.outputs.channel == 'stable' || needs.plan.outputs.channel == 'rc')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Create the stable tag and GitHub release
+        if: needs.plan.outputs.channel == 'stable'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.verify.outputs.version }}
+        run: |
+          set -eo pipefail
+          tag="@vercel/slack-bolt@$VERSION"
+          gh api -H 'Accept: application/vnd.github.raw+json' \
+            "repos/$GITHUB_REPOSITORY/contents/packages/slack-bolt/CHANGELOG.md?ref=$GITHUB_SHA" |
+            awk -v version="$VERSION" '/^## / { printEntry = ($2 == version); next } printEntry' > notes.md
+          test -s notes.md
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$tag" --notes-file notes.md
+      - name: Create the RC GitHub prerelease
+        if: needs.plan.outputs.channel == 'rc'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.verify.outputs.version }}
+        run: |
+          set -eo pipefail
+          tag="@vercel/slack-bolt@$VERSION"
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$tag" --notes "Release candidate $VERSION" --prerelease --latest=false

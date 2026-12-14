@@ -1,0 +1,36 @@
+{
+  "_metadata": {
+    "major_version": 1,
+    "minor_version": 1
+  },
+  "display_information": {
+    "name": "Bolt OAuth with Next.js"
+  },
+  "features": {
+    "bot_user": {
+      "display_name": "Bolt OAuth"
+    },
+    "slash_commands": [
+      {
+        "command": "/bolt-oauth",
+        "description": "Get a delayed reply from this workspace's bot",
+        "should_escape": false,
+        "url": "https://example.com/api/slack/events"
+      }
+    ]
+  },
+  "oauth_config": {
+    "scopes": {
+      "bot": ["commands"]
+    },
+    "redirect_urls": ["https://example.com/api/slack/oauth-redirect"]
+  },
+  "settings": {
+    "event_subscriptions": {
+      "request_url": "https://example.com/api/slack/events",
+      "bot_events": ["app_uninstalled"]
+    },
+    "org_deploy_enabled": false,
+    "token_rotation_enabled": true
+  }
+}

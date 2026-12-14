@@ -4,16 +4,17 @@
   "scripts": {
     "build": "turbo run build",
     "dev": "turbo run dev",
-    "lint": "turbo run lint",
-    "lint:root": "oxfmt --check '*.json' 'pnpm-workspace.yaml' '.github/**/*.yml' '.changeset/*.json' '.vscode/*.json' 'packages/*/*.{json,mjs}' 'packages/*/bin/*.js' 'examples/*/*.{json,ts,mjs}' '!.claude/**'",
-    "lint:fix": "turbo run lint:fix",
-    "lint:fix:root": "oxfmt '*.json' 'pnpm-workspace.yaml' '.github/**/*.yml' '.changeset/*.json' '.vscode/*.json' 'packages/*/*.{json,mjs}' 'packages/*/bin/*.js' 'examples/*/*.{json,ts,mjs}' '!.claude/**'",
+    "lint": "turbo run lint lint:root",
+    "lint:root": "pnpm run format:root --check",
+    "lint:fix": "turbo run lint:fix format:root",
+    "format:root": "oxfmt '*.json' 'pnpm-workspace.yaml' '.github/**/*.yml' 'tests/consumer/*.{json,mts}' '.changeset/*.json' '.vscode/*.json' 'packages/*/*.{json,mjs}' 'examples/*/*.{json,ts,mjs}'",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
+    "test:watch": "turbo run test:watch",
     "attw": "turbo run attw",
     "changeset": "changeset",
     "version-packages": "changeset version",
-    "release": "turbo run build --filter=@vercel/slack-bolt && changeset publish",
+    "check:package": "turbo run build typecheck test attw --filter=@vercel/slack-bolt",
     "prepare": "husky"
   },
   "devDependencies": {

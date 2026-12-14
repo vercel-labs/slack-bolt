@@ -10,13 +10,16 @@ tsconfig.tsbuildinfo
 
 # Packed tarballs
 vercel-slack-bolt-*.tgz
-vercel-bolt-*.tgz
 
 # Environment
 .env*
 !.env.example
 .vercel
 
-# Tooling
-.agents
+# Local agent tooling
+.agents/
+.claude/
+/skills-lock.json
+
+# macOS
 .DS_Store

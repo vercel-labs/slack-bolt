@@ -1,0 +1,22 @@
+{
+  "$schema": "../../node_modules/turbo/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "build": {
+      "inputs": ["$TURBO_EXTENDS$", "!src/**/*.test.ts"],
+      "outputs": ["dist/**"]
+    },
+    "dev": {
+      "dependsOn": ["build"]
+    },
+    "test:watch": {
+      "description": "Rerun receiver tests as files change",
+      "cache": false,
+      "persistent": true
+    },
+    "attw": {
+      "description": "Check the packed library's TypeScript exports",
+      "dependsOn": ["build"]
+    }
+  }
+}

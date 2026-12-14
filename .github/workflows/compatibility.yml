@@ -1,0 +1,132 @@
+name: Package compatibility
+
+on:
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      snapshot:
+        description: Apply pending changesets for canary, rc, or stable dry run
+        type: string
+        default: ""
+    outputs:
+      version:
+        value: ${{ jobs.pack.outputs.version }}
+      artifact-id:
+        value: ${{ jobs.pack.outputs.artifact-id }}
+  schedule:
+    - cron: "17 6 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: compatibility-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  pack:
+    outputs:
+      version: ${{ steps.pack.outputs.version }}
+      artifact-id: ${{ steps.upload.outputs.artifact-id }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Check prerelease numbering
+        if: github.event_name == 'pull_request'
+        run: node --test .github/workflows/prerelease.test.mjs
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          cache: true
+      - run: pnpm install --frozen-lockfile
+      - name: Apply pending changesets without committing
+        if: inputs.snapshot != ''
+        env:
+          SNAPSHOT: ${{ inputs.snapshot }}
+        run: |
+          jq '.commit = false' .changeset/config.json > "$RUNNER_TEMP/config.json"
+          mv "$RUNNER_TEMP/config.json" .changeset/config.json
+          current=$(jq -r .version packages/slack-bolt/package.json)
+          pnpm version-packages
+          cd packages/slack-bolt
+          version=$(jq -r .version package.json)
+          if [[ $version == "$current" ]]; then
+            echo '::error::No pending release. Add a changeset before requesting a snapshot.'
+            exit 1
+          fi
+          if [[ $SNAPSHOT != stable ]]; then
+            prerelease=$(npm view @vercel/slack-bolt versions --json --prefer-online |
+              node "$GITHUB_WORKSPACE/.github/workflows/prerelease.mjs" "$version" "$SNAPSHOT")
+            npm version "$prerelease" --no-git-tag-version
+          fi
+      - run: pnpm exec turbo run build --filter=@vercel/slack-bolt
+      - name: Pack and check the published types
+        id: pack
+        run: |
+          cp -R tests/consumer "$RUNNER_TEMP/consumer"
+          cd packages/slack-bolt
+          pnpm pack --out "$RUNNER_TEMP/consumer/receiver.tgz"
+          pnpm exec attw "$RUNNER_TEMP/consumer/receiver.tgz"
+          tar -xOf "$RUNNER_TEMP/consumer/receiver.tgz" package/package.json | \
+            jq -er 'select(.name == "@vercel/slack-bolt") | "version=\(.version)"' >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        id: upload
+        with:
+          name: consumer
+          path: ${{ runner.temp }}/consumer
+          if-no-files-found: error
+
+  test:
+    name: Node ${{ matrix.node-version }} / ${{ matrix.bolt }}
+    needs: pack
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      # Mirror https://github.com/slackapi/bolt-js/blob/main/.github/workflows/ci-build.yml
+      # Test each Node × peer major, plus the exact minimum supported versions.
+      matrix:
+        node-version: [22.x, 24.x, 26.x]
+        bolt: ["@slack/bolt@^4.7.3", "@slack/bolt@^5.0.0"]
+        include:
+          - node-version: 22.19.0
+            bolt: "@slack/bolt@4.7.3"
+          - node-version: 22.19.0
+            bolt: "@slack/bolt@5.0.0"
+    steps:
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node-version }}
+          package-manager-cache: false
+      # No checkout: only the packed library and the standalone consumer.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.pack.outputs.artifact-id }}
+      - name: Install as a consumer
+        env:
+          BOLT: ${{ matrix.bolt }}
+        run: |
+          npm install --ignore-scripts --strict-peer-deps ./receiver.tgz "$BOLT" typescript@7.0.2 @types/node@22
+          npm ls @slack/bolt @vercel/slack-bolt undici
+      - name: Compile and run both ESM and CommonJS
+        run: |
+          cp index.mts index.cts
+          ./node_modules/.bin/tsc
+          node --test index.mjs index.cjs
+
+  compatibility:
+    name: Compatibility
+    needs: [pack, test]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - run: |
+          test "${{ needs.pack.result }}" = success
+          test "${{ needs.test.result }}" = success

@@ -1,16 +1,15 @@
 {
-  // Use oxfmt (via the Oxc extension) as the default formatter
   "[javascript]": { "editor.defaultFormatter": "oxc.oxc-vscode" },
   "[typescript]": { "editor.defaultFormatter": "oxc.oxc-vscode" },
   "[typescriptreact]": { "editor.defaultFormatter": "oxc.oxc-vscode" },
   "[json]": { "editor.defaultFormatter": "oxc.oxc-vscode" },
   "[jsonc]": { "editor.defaultFormatter": "oxc.oxc-vscode" },
-
-  // Format on save
-  "editor.formatOnSave": true,
-
-  // Apply oxlint fixes on save
-  "editor.codeActionsOnSave": {
-    "source.fixAll.oxc": "explicit"
+  "[javascript][typescript][typescriptreact][json][jsonc]": {
+    "editor.formatOnSave": true
+  },
+  "[javascript][typescript][typescriptreact]": {
+    "editor.codeActionsOnSave": {
+      "source.fixAll.oxc": "explicit"
+    }
   }
 }
