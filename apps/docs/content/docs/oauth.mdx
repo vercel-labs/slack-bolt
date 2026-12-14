@@ -1,0 +1,39 @@
+---
+title: Install with Slack OAuth
+navTitle: OAuth and token rotation
+description: Save workspace installations in Redis and share them across trusted deployments.
+type: guide
+summary: Complete the browser callback, persist encrypted bot credentials, and verify rotation across deployments.
+related:
+  - /docs/getting-started
+  - /docs/deployment
+  - /docs/preview-deployments
+---
+
+Use OAuth when multiple workspaces install your app. `slack run` can install an app in your test workspace, but only the browser flow calls Bolt’s OAuth callback and saves the installation in Redis.
+
+## Configure the installation store
+
+Set these values in `.env` locally or in your Vercel project for the hosted app:
+
+| Variables | Source |
+| --- | --- |
+| `SLACK_SIGNING_SECRET`, `SLACK_CLIENT_ID`, `SLACK_CLIENT_SECRET` | Your Slack app’s **Basic Information** page |
+| `SLACK_STATE_SECRET`, `TOKEN_ENCRYPTION_SECRET` | Run `openssl rand -hex 32` twice. Use a different result for each. |
+| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Upstash Redis REST URL and read/write token. The SDK also accepts `KV_REST_API_URL` and `KV_REST_API_TOKEN`. |
+
+Keep `TOKEN_ENCRYPTION_SECRET` stable. Changing it makes existing installations unreadable. The [example store](https://github.com/vercel-labs/slack-bolt/blob/main/examples/nextjs-oauth/src/lib/installation-store.ts) keys each record by Slack client ID and workspace ID.
+
+## Authorize a workspace
+
+1. Set the Slack redirect URL to `/api/slack/oauth-redirect` on the public HTTPS origin of your app. Both examples enable [token rotation](https://docs.slack.dev/authentication/using-token-rotation/) in the manifest. Confirm the setting before installing.
+2. Open that same origin and click **Add to Slack**. Starting on `localhost` and returning through a tunnel prevents Bolt from verifying the state cookie.
+3. Approve access. Run `/bolt-oauth` for a delayed reply or `/bolt-preview` to see the deployment that handled your command.
+
+## Check rotation across deployments
+
+Slack issues rotating access tokens for 12 hours. Bolt checks expiry when it authorizes a request. In `@slack/oauth` 4.0.1, the refresh window starts two hours before expiry. That window belongs to the Slack SDK, not `VercelReceiver`.
+
+After a successful refresh, Bolt writes the new credentials and expiry to the same installation record. You don’t need a scheduled job.
+
+To verify rotation, compare the stored expiry before and after a request in the refresh window. Confirm a second deployment reads the later expiry without reinstalling. Check only expiry metadata, never token values. A successful command or a new **Last checked** timestamp alone doesn’t prove rotation.

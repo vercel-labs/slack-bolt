@@ -1,82 +1,61 @@
 ---
-title: Deploy to Vercel
-description: Learn how to deploy your Geistdocs site to Vercel
+title: Deploy your Slack app to Production
+navTitle: Production deployment
+description: Deploy your local project to Vercel and connect Slack to a stable Production domain.
 type: guide
-summary: Deploy a Geistdocs site to Vercel with the required project settings and environment variables.
-prerequisites:
-  - /docs/getting-started
-  - /docs/env
+summary: Configure a hosted Slack app, deploy the existing repository, and verify Slack delivery before inviting users.
 related:
-  - /docs/configuration
+  - /docs/oauth
+  - /docs/preview-deployments
 ---
 
-Deploy a Geistdocs site to Vercel as a Next.js app. Configure environment variables and the production URL before shipping. Public `@vercel/geistdocs` projects require no private npm access.
+Deploy the project you developed locally. Use a separate Slack app for the hosted environment so local changes never redirect its traffic to your tunnel.
 
-<CopyPrompt text="Help me deploy this Geistdocs project to Vercel. Review the selected Geistdocs package, package scripts, environment variables, GitHub Actions authentication, and Vercel project settings. Verify private npm access only if the project uses @vercel/geistdocs-private.">
-  Help me deploy this Geistdocs project to Vercel. Review the selected package, scripts, environment variables, GitHub Actions authentication, and Vercel project settings. Verify private npm access only for `@vercel/geistdocs-private`.
-</CopyPrompt>
+## Configure the hosted app
 
-<Callout title="Private package access">
-  `@vercel/geistdocs-private` depends on the restricted `@vercel/geistcn` and `@vercel/geistcn-assets` packages. Use it only in internal environments such as `front`, where installs and deployments already have access. Public repositories, including Vercel-owned OSS projects, should use `@vercel/geistdocs`.
-</Callout>
+Connect your repository to [Vercel](https://vercel.com/docs/git) and note its stable Production domain. Check that your team allows Production deployments from the repository’s owner.
 
-## Prerequisites
+[Create a Slack app](https://api.slack.com/apps/new) or use the Slack CLI from a separate copy of the project. Set the hosted URLs in that copy’s `manifest.json` first. If both apps share a workspace, give their slash commands distinct names and match each command to its Bolt listener.
 
-Before deploying, you need:
-
-- A [GitHub account](https://github.com) with your Geistdocs repository
-- A [Vercel account](https://vercel.com) (sign up at [vercel.com](https://vercel.com))
-- Your Vercel account connected to your GitHub account
-- Environment variables ready (see [Environment Variables](/docs/env))
-- Access to restricted `@vercel` npm packages if the project uses the Geistcn canary
-
-## Configure private package access
-
-The Geistcn canary depends on restricted `@vercel/geistcn` and `@vercel/geistcn-assets` packages. Package installation fails without npm authentication.
-
-For a Vercel deployment, ask `#help-core-platform` to add your Vercel project to the shared `NPM_TOKEN` environment variable list. Include the project link and the environments that need access. When `NPM_TOKEN` is available, Vercel creates the npm authentication configuration before installing dependencies. Do not copy the shared token into your repository or project documentation.
-
-For GitHub Actions, ask `#help-it` to add your repository to the allowlist for the `NPM_TOKEN` organization secret. Pass that secret to npm authentication during the install job:
-
-```yaml title=".github/workflows/check.yml"
-- uses: pnpm/action-setup@v4
-
-- uses: actions/setup-node@v4
-  with:
-    node-version: 20
-    cache: pnpm
-    registry-url: https://registry.npmjs.org
-
-- run: pnpm install
-  env:
-    NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+```sh
+slack manifest validate
+slack app install --environment deployed --manifest-source local
+slack app list
 ```
 
-Read [How do I use private dependencies with Vercel?](https://vercel.com/kb/guide/using-private-dependencies-with-vercel) for the platform's npm authentication behavior.
+Select the intended workspace and verify the deployed app ID. Keep `slack run` in the local copy: its manifest watcher can update the local Slack app. The CLI installation doesn’t replace [browser OAuth](/docs/oauth#authorize-a-workspace).
 
-## Deploy to Vercel
+Before deploying, set these variables in Vercel:
 
-To deploy from the Vercel dashboard:
+- **Single workspace**: Set `SLACK_SIGNING_SECRET` and `SLACK_BOT_TOKEN`. Vercel doesn’t run the Slack CLI.
+- **OAuth**: Set the [seven Slack and Redis values](/docs/oauth#configure-the-installation-store). Use the hosted app’s credentials, not the local app’s.
+- **OAuth with previews**: Also create a Global Config store with `{"slackPreviews": {}}`. Set its read-only connection string as `GLOBAL_CONFIG` in Production only. Use a dedicated test project, Slack app, and database for preview testing. Keep customer installations separate.
 
-1. Go to [vercel.com/new](https://vercel.com/new)
-2. Select your Geistdocs repository
-3. Configure your project settings:
-   - **Framework Preset**: Next.js (automatically detected)
-   - **Build Command**: `pnpm build`
-   - **Output Directory**: `.next` (default)
-   - **Install Command**: `pnpm install`
-4. Add your environment variables (see [Environment Variables](/docs/env))
-5. Click "Deploy"
+## Connect Slack to Production
 
-## Deploy with Vertex-backed Ask AI
+Push your production branch. Wait for Vercel to assign the stable domain to the Ready deployment. Use these paths in the hosted Slack app, not a branch alias or local tunnel:
 
-If your site routes Ask AI through the central Vertex-backed proxy, configure both the Geistdocs site and the Vertex deployment before testing production chat.
+| Slack setting | Path |
+| --- | --- |
+| Slash command, interactivity, and event subscriptions, where enabled | `/api/slack/events` |
+| OAuth redirect for the OAuth examples | `/api/slack/oauth-redirect` |
 
-1. Generate a random token containing at least 32 bytes with `openssl rand -base64 32`.
-2. Set the token as `GEISTDOCS_VERTEX_PROXY_TOKEN` on the platform proxy deployment.
-3. Set `GEISTDOCS_CHAT_PROXY_URL` on the Geistdocs site to the platform proxy URL, including `/vertex`.
-4. Set the same token as `GEISTDOCS_CHAT_PROXY_TOKEN` on the Geistdocs site.
-5. Add the Geistdocs platform Vercel project as a Trusted Source in the Vertex deployment's Deployment Protection settings.
-6. Confirm the platform proxy can forward the Vercel OIDC token to Vertex in `x-vercel-trusted-oidc-idp-token`.
+### Receive webhooks on protected Production
 
-The Geistdocs site does not need Vertex credentials. The site authenticates to the platform proxy with the shared bearer token, and the platform proxy authenticates to Vertex with Vercel OIDC and Trusted Sources.
+Skip this section if Slack can reach Production without signing in. A browser can sign in to Vercel, but a Slack webhook can’t. [Trusted Sources](/docs/preview-deployments#authorize-production-to-call-protected-previews) for Preview doesn’t grant Slack access to Production.
+
+If your team permits [Protection Bypass for Automation](https://vercel.com/docs/deployment-protection/methods-to-bypass-deployment-protection/protection-bypass-automation), follow these steps:
+
+1. In the Vercel project, open **Settings → Deployment Protection → Protection Bypass for Automation**. Create a dedicated secret for the hosted Slack app.
+2. In Slack’s private app settings, add the `x-vercel-protection-bypass` query parameter to each configured `/api/slack/events` URL. Use the generated value. Check the slash command, interactivity, and event subscriptions separately.
+3. Leave the OAuth redirect URL unchanged. Save and confirm Slack verifies the events URL. Keep Bolt’s signature verification enabled.
+
+**Treat the full webhook URLs as credentials.** The secret grants access across the project’s deployments, not just one path. URL logs and manifest exports can expose it. Keep it out of Git, public manifests, and screenshots. Rotate it if exposed.
+
+`slack manifest sync` can print a diff and write changes back to disk. Don’t sync a protected app into a tracked manifest or overwrite its private URLs with a sanitized copy.
+
+## Verify the deployment
+
+For OAuth, open the Production domain and click **Add to Slack**. Run the example’s command in Slack. Check the delayed response or click **Check again** and confirm the reply shows `production`. If Slack displays HTML, [compare requests and function invocations](/docs/troubleshooting#slack-shows-html-instead-of-a-reply).
+
+Before installing outside your development workspace, complete Slack’s **Manage Distribution** requirements. To test a change before merging, [route your Slack user to a Preview](/docs/preview-deployments).

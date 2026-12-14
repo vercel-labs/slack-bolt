@@ -8,15 +8,17 @@ export const navbarBrand: GeistdocsNavbarBrand = "vercel";
 
 export const Logo = () => (
   <span className="font-semibold text-gray-1000 text-lg leading-none tracking-[-3%]">
-    Geistdocs
+    Slack Bolt
   </span>
 );
 
+export const logoHref = "/docs";
+
 export const github = {
   branch: "main",
-  editPath: "content/docs/{path}",
-  owner: "vercel",
-  repo: "geistdocs",
+  editPath: "apps/docs/content/docs/{path}",
+  owner: "vercel-labs",
+  repo: "slack-bolt",
 };
 
 export const nav = [
@@ -25,8 +27,13 @@ export const nav = [
     href: "/docs",
   },
   {
-    label: "Source",
-    href: `https://github.com/${github.owner}/${github.repo}/`,
+    label: "Changelog",
+    href: "/changelog",
+  },
+  {
+    external: true,
+    label: "Examples",
+    href: `https://github.com/${github.owner}/${github.repo}/tree/main/examples`,
   },
 ];
 
