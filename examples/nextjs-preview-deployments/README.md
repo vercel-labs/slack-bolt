@@ -4,7 +4,7 @@
 
 Install one Slack app in multiple workspaces. Use [Next.js Proxy](./src/proxy.ts) and [Vercel Global Config](https://vercel.com/docs/global-config) to route commands and button clicks to a preview by workspace or user. Switch deployments without changing Slack’s URLs or reinstalling the app.
 
-This example tracks the published `@canary` release and may change before stable.
+This example uses `@vercel/slack-bolt@2.0.0-rc.1`, a prerelease of v2.
 
 ## Configure Slack and Redis
 
@@ -14,6 +14,41 @@ This example tracks the published `@canary` release and may change before stable
 4. Create an [Upstash Redis](https://console.upstash.com/) database. Copy its REST URL and **read/write** REST token into `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`.
 
 If you connected Upstash through Vercel, `Redis.fromEnv()` also accepts `KV_REST_API_URL` and `KV_REST_API_TOKEN`.
+
+## Run locally
+
+Use Node.js 22.19.0 or later. Choose one setup method.
+
+### Slack CLI
+
+The [Slack CLI](https://docs.slack.dev/tools/slack-cli/) installs dependencies and initializes `.env` from [`.env.example`](./.env.example):
+
+```sh
+slack login
+slack create my-slack-preview-app -t vercel-labs/slack-bolt \
+  --subdir examples/nextjs-preview-deployments
+cd my-slack-preview-app
+slack env init
+```
+
+Set the seven Slack and Redis values in `.env`. Use **Add to Slack** to install the app. Neither `slack run` nor `slack app install` runs the OAuth callback that saves the installation in Redis.
+
+### create-next-app
+
+```sh
+npx create-next-app@latest my-slack-preview-app \
+  --example https://github.com/vercel-labs/slack-bolt/tree/main/examples/nextjs-preview-deployments
+cd my-slack-preview-app
+cp .env.example .env.local
+```
+
+Set the seven Slack and Redis values in `.env.local`. If you cloned the example, run `npm install` first. To add Slack CLI support later, run `slack init`.
+
+### Start the server
+
+This example uses HTTP, not Socket Mode. Run `npm run dev`. In another terminal, start an HTTPS tunnel to the same port, for example `ngrok http 3000`. Keep both running to [connect Slack](#connect-slack).
+
+Development and Preview handle requests locally. Only Production reads Global Config. Use a separate Slack app for local testing.
 
 ## Deploy to Vercel
 
@@ -25,11 +60,13 @@ If you connected Upstash through Vercel, `Redis.fromEnv()` also accepts `KV_REST
 
 ## Connect Slack
 
-1. In a copy of [manifest.json](./manifest.json), replace all four `https://example.com` origins with your Production or HTTPS tunnel origin. Keep the `/api/slack/events` and `/api/slack/oauth-redirect` paths.
+1. In [manifest.json](./manifest.json), replace all four `https://example.com` origins with your Production or HTTPS tunnel origin. Keep the `/api/slack/events` and `/api/slack/oauth-redirect` paths.
 2. Paste the JSON into Slack’s **App Manifest** and save it. Confirm Slack verifies the events URL. Check **OAuth & Permissions** before installing: this example enables token rotation, which Slack doesn’t let you disable later.
 3. Open the same HTTPS origin in your browser. Click **Add to Slack** and approve access. For other workspaces, complete Slack’s **Manage Distribution** requirements and activate distribution.
 
 Start the install on the callback host so Bolt can verify the state cookie. Previews don’t accept OAuth installs or redirects. Slack sends Events API requests to Production, where `app_uninstalled` removes that workspace’s installation. Only signed slash commands and Block Kit actions can route to Preview. [Bolt](./src/bolt/app.ts) verifies the request again on the selected deployment.
+
+After installing, you can link your local test app with `slack app link --environment local`. Review later manifest changes with `slack manifest diff` before running `slack manifest sync`.
 
 ## Try it in Slack
 
@@ -74,21 +111,3 @@ Set `default` to send everyone in `T123` to the preview. Omit `users` if nobody 
 ```
 
 Each button click uses the current route for the person clicking. Restore `{"slackPreviews": {}}` to send everyone to Production. A missing store item, malformed selected route or failed lookup returns `503` instead of silently running the command on Production.
-
-## Run locally
-
-Use Node.js 22.19.0 or later. Create a standalone app with `create-next-app`:
-
-```sh
-npx create-next-app@latest my-slack-preview-app \
-  --example https://github.com/vercel-labs/slack-bolt/tree/main/examples/nextjs-preview-deployments
-cd my-slack-preview-app
-```
-
-If you cloned the project instead, run `npm install` in its directory. Copy [`.env.example`](./.env.example) to `.env.local`:
-
-```sh
-cp .env.example .env.local
-```
-
-Set all seven Slack and Redis values in `.env.local` and run `npm run dev`. Use a separate test app and [connect Slack](#connect-slack) through an HTTPS tunnel to port 3000. Development and Preview handle requests locally. Only Production reads Global Config.

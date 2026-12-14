@@ -19,7 +19,13 @@ Slack’s guides for Bolt for JavaScript:
 
 ## Examples
 
-Each Next.js example is a standalone app. Open its README to deploy it to Vercel or start locally with `create-next-app`:
+Create a standalone Next.js app with the [Slack CLI](https://docs.slack.dev/tools/slack-cli/):
+
+```sh
+slack create my-slack-app -t vercel-labs/slack-bolt --subdir examples/nextjs
+```
+
+Each example includes HTTP setup instructions, a `create-next-app` command and a Deploy to Vercel button:
 
 - [Single workspace](./examples/nextjs): Run a Slack app with a bot token and signing secret
 - [Multiple workspaces with OAuth](./examples/nextjs-oauth): Store an installation for each workspace in Redis

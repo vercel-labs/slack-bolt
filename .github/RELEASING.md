@@ -21,4 +21,4 @@ Review the version and changelog in `changeset-release/main`. If the receiver ch
 For the v2 launch:
 
 - Before merging the version PR, remove the prerelease notice from the package README and restore the stable install commands there and in `MIGRATION.md`.
-- After `npm view @vercel/slack-bolt dist-tags --json` confirms `latest` is `2.0.0`, switch the examples from `canary` to `latest` and remove the root and example prerelease notices.
+- After `npm view @vercel/slack-bolt dist-tags --json` confirms `latest` is `2.0.0`, replace the examples’ pinned release candidate with `latest` and remove the root and example prerelease notices.

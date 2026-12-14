@@ -11,10 +11,10 @@ v2 is a prerelease. If you need stable v1 docs, use the [v1.7.9 tag](https://git
 
 `@vercel/slack-bolt` requires Node.js 22.19.0 or later and `@slack/bolt` `^4.7.3` or `^5.0.0`.
 
-Install the v2 prerelease with `@canary`:
+Install the v2 release candidate:
 
 ```bash
-pnpm add --save-exact @slack/bolt @vercel/slack-bolt@canary
+pnpm add --save-exact @slack/bolt @vercel/slack-bolt@2.0.0-rc.1
 ```
 
 ## API reference
@@ -98,7 +98,13 @@ For apps that support multiple workspaces, these receiver options configure [Bol
 
 ## Examples
 
-Start with a Next.js example:
+Create a standalone Next.js app with the [Slack CLI](https://docs.slack.dev/tools/slack-cli/):
+
+```sh
+slack create my-slack-app -t vercel-labs/slack-bolt --subdir examples/nextjs
+```
+
+Each example includes HTTP setup instructions, a `create-next-app` command and a Deploy to Vercel button:
 
 - [Single workspace](https://github.com/vercel-labs/slack-bolt/tree/main/examples/nextjs): Run a Slack app with a bot token and signing secret
 - [Multiple workspaces with OAuth](https://github.com/vercel-labs/slack-bolt/tree/main/examples/nextjs-oauth): Store an installation for each workspace in Redis
