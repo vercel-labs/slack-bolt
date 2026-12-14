@@ -5,6 +5,8 @@
 
 A [Slack Bolt](https://docs.slack.dev/tools/bolt-js/) receiver for [Vercel Functions](https://vercel.com/docs/functions).
 
+If you’re upgrading from v1, follow the [v2 migration guide](https://github.com/vercel-labs/slack-bolt/blob/master/packages/slack-bolt/MIGRATION.md).
+
 ## Installation
 
 `@vercel/slack-bolt` requires Node.js 22.19.0 or later and `@slack/bolt` `^4.7.3` or `^5.0.0`.
@@ -68,7 +70,7 @@ Pass these options to `new VercelReceiver()`, not `new App()`. Bolt’s `HTTPRec
 | `signingSecret` | Slack signing secret. Defaults to `process.env.SLACK_SIGNING_SECRET`. |
 | `signatureVerification` | Whether Bolt verifies request signatures. Defaults to `true`. |
 | `processBeforeResponse` | Bolt defaults to `false` and responds on `ack()`. Set it to `true` to wait for listeners to finish before responding. |
-| `bodyLimit` | Maximum request body size in bytes or as a string such as `"1mb"`. |
+| `bodyLimit` | Maximum request body size in bytes or as a string such as `"1mb"`. Support depends on your Bolt version. Bolt 5.2.0 defaults to 4 MiB. |
 | `logger` | Logger for receiver diagnostics. |
 | `logLevel` | Minimum log level for the built-in logger. |
 | `customPropertiesExtractor` | Function that reads the buffered Node.js request and returns properties for the listener’s `context`. |
@@ -94,4 +96,8 @@ For apps that support multiple workspaces, these receiver options configure [Bol
 
 ## Examples
 
-Next.js examples for [a single workspace](https://github.com/vercel-labs/slack-bolt/tree/master/examples/nextjs) and [multiple workspaces with OAuth](https://github.com/vercel-labs/slack-bolt/tree/master/examples/nextjs-oauth).
+Start with a Next.js example:
+
+- [Single workspace](https://github.com/vercel-labs/slack-bolt/tree/master/examples/nextjs)
+- [Multiple workspaces with OAuth](https://github.com/vercel-labs/slack-bolt/tree/master/examples/nextjs-oauth)
+- [Preview deployments](https://github.com/vercel-labs/slack-bolt/tree/master/examples/nextjs-preview)
