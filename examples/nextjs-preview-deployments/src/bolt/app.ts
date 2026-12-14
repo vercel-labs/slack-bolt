@@ -31,15 +31,23 @@ const app = new App({ receiver, deferInitialization: true });
 function status(teamId: string, userId: string): RespondArguments {
   const environment = process.env.VERCEL_ENV ?? "development";
   const host = process.env.VERCEL_URL ?? "localhost";
+  const now = new Date();
+  const timestamp = Math.floor(now.getTime() / 1000);
+  const lastChecked = `Last checked: <!date^${timestamp}^{time_secs}|${now.toUTCString()}>`;
   return {
     response_type: "ephemeral",
-    text: `Handled by ${environment} · ${host}`,
+    text: `Handled by ${environment} · ${host}\n${lastChecked}`,
     blocks: [
       {
         type: "section",
         text: {
           type: "mrkdwn",
-          text: `*${environment}* · ${host}\nWorkspace ID: \`${teamId}\`\nUser ID: \`${userId}\``,
+          text: [
+            `*${environment}* · ${host}`,
+            `Workspace ID: \`${teamId}\``,
+            `User ID: \`${userId}\``,
+            lastChecked,
+          ].join("\n"),
         },
         accessory: {
           type: "button",
