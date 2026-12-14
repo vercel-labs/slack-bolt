@@ -12,6 +12,14 @@ export async function proxy(request: Request) {
     return NextResponse.next();
   }
 
+  // Let local Bolt handle SSL checks plus any unsigned or non-form requests.
+  if (
+    !request.headers.get("x-slack-signature") ||
+    request.headers.get("content-type") !== "application/x-www-form-urlencoded"
+  ) {
+    return NextResponse.next();
+  }
+
   const signingSecret = process.env.SLACK_SIGNING_SECRET;
   if (!signingSecret)
     return new Response("Slack is not configured", { status: 503 });
