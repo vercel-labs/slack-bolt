@@ -52,15 +52,19 @@ Development and Preview handle requests locally. Only Production reads Global Co
 
 ## Deploy to Vercel
 
-1. Click **Deploy to Vercel** above to clone only this example. Enter all seven values. Keep system environment variables enabled.
-2. Use the same Slack app, Redis database and `TOKEN_ENCRYPTION_SECRET` in Production and Preview. The [installation store](./src/lib/installation-store.ts) encrypts the workspace bot’s credentials and saves updates when Bolt rotates tokens. **Only deploy trusted code**: previews can read and update these test installations.
+Use a dedicated Slack app and Redis database for preview testing. Keep customer installations in a separate Vercel project.
+
+1. Connect your existing app to Vercel with [Git](https://vercel.com/docs/git) or the [Vercel CLI](https://vercel.com/docs/cli/deploy). To start from this example instead, click **Deploy to Vercel** above. Keep system environment variables enabled.
+2. Set all seven Slack and Redis values in Vercel before deploying. Use the same Slack app, Redis database and `TOKEN_ENCRYPTION_SECRET` in Production and Preview. The [installation store](./src/lib/installation-store.ts) encrypts bot credentials and saves updates when Bolt rotates tokens. **Only deploy trusted code**: previews can read and update these test installations.
 3. Create a Global Config store with `{"slackPreviews": {}}`. Set its read-only connection string as `GLOBAL_CONFIG` in **Production only**. Restrict write access to trusted operators.
 4. For protected previews, open **Settings → Deployment Protection → Trusted Sources → Vercel Projects**. Keep existing self-access rules and add Production → Preview. Enable Secure Backend Access with OIDC Federation and set `SLACK_TRUSTED_SOURCES=1` in Production. See [Trusted Sources](https://vercel.com/docs/deployment-protection/methods-to-bypass-deployment-protection/trusted-sources).
-5. Redeploy Production and create a Preview. Use a stable Production origin that Slack can reach to [connect Slack](#connect-slack).
+5. Deploy to Production and [connect Slack](#connect-slack) to its stable domain. Push a feature branch to your connected Git repository or run `vercel` to create a Preview. Keep Slack’s URLs pointed at Production.
 
 ## Connect Slack
 
-1. In [manifest.json](./manifest.json), replace all four `https://example.com` origins with your Production or HTTPS tunnel origin. Keep the `/api/slack/events` and `/api/slack/oauth-redirect` paths.
+Keep your tunnel URLs in the local manifest. Edit a copy for Production.
+
+1. Use your HTTPS tunnel or Production domain for all four URLs in [manifest.json](./manifest.json). Keep the `/api/slack/events` and `/api/slack/oauth-redirect` paths.
 2. Paste the JSON into Slack’s **App Manifest** and save it. Confirm Slack verifies the events URL. Check **OAuth & Permissions** before installing: this example enables token rotation, which Slack doesn’t let you disable later.
 3. Open the same HTTPS origin in your browser. Click **Add to Slack** and approve access. For other workspaces, complete Slack’s **Manage Distribution** requirements and activate distribution.
 
@@ -70,7 +74,7 @@ After installing, you can link your local test app with `slack app link --enviro
 
 ## Try it in Slack
 
-Run `/bolt-preview` in Slack. The private reply shows the current deployment, your workspace ID and your user ID. Use those IDs in Global Config.
+Run `/bolt-preview` in Slack. The private reply shows the current deployment, your workspace ID and your user ID. Use those IDs in Global Config. When you click **Check again**, the proxy looks up your current route.
 
 Before adding a destination, run [`vercel inspect <deployment-id> --scope <team>`](https://vercel.com/docs/cli/inspect). Check that the project is yours, the target is Preview and the status is Ready. Copy the unique deployment hostname from the URL, without `https://` or a path. Don't use a branch alias.
 
@@ -90,7 +94,7 @@ Replace the sample IDs and hostname below. This is the full store; if you're edi
 }
 ```
 
-After the update propagates, click **Check again**. Try the command in another channel: the preview follows you. Another user in the same channel still gets Production.
+Click **Check again** on the original message after the update propagates. Confirm the hostname matches your Preview and **Last checked** updates. Another user in the same channel still gets Production.
 
 ### Preview for a workspace
 
@@ -110,4 +114,10 @@ Set `default` to send everyone in `T123` to the preview. Omit `users` if nobody 
 }
 ```
 
-Each button click uses the current route for the person clicking. Restore `{"slackPreviews": {}}` to send everyone to Production. A missing store item, malformed selected route or failed lookup returns `503` instead of silently running the command on Production.
+A missing store item, malformed selected route or failed lookup returns `503` instead of silently running the command on Production.
+
+### Return to Production
+
+Merge into your production branch or run `vercel --prod`. Deploying doesn’t change Global Config. Once the change is live, remove your entry from `users` to follow the workspace default. If `default` still points to a preview, set your entry to `"production"` instead.
+
+Click **Check again** on the original message. Confirm it shows `production` and a new **Last checked** time. To send everyone to Production, set `slackPreviews` to `{}`.

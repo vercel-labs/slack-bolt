@@ -48,13 +48,17 @@ This example uses HTTP, not Socket Mode. Run `npm run dev`. In another terminal,
 
 ## Deploy to Vercel
 
-Click **Deploy to Vercel** above to clone only this example. Enter all seven values when prompted. Use the public production URL to [connect Slack](#connect-slack).
+Deploy your existing app with [Git](https://vercel.com/docs/git) or the [Vercel CLI](https://vercel.com/docs/cli/deploy). To start from this example instead, click **Deploy to Vercel** above. Set all seven Slack and Redis values in Vercel before deploying.
+
+Use a separate Slack app for Production. [Connect it](#connect-slack) to your stable domain, not a tunnel or Preview URL.
 
 ## Connect Slack
 
-1. In [manifest.json](./manifest.json), replace all three `https://example.com` origins with your production or tunnel origin, without a trailing slash. Keep the original `/api/slack/events` and `/api/slack/oauth-redirect` paths.
+Keep your tunnel URLs in the local manifest. Edit a copy for Production.
+
+1. Use your HTTPS tunnel or Production domain for all three URLs in [manifest.json](./manifest.json). Keep the `/api/slack/events` and `/api/slack/oauth-redirect` paths.
 2. Paste the JSON into Slack’s **App Manifest** and save it. Check that Slack verifies `POST /api/slack/events`. Under **OAuth & Permissions**, confirm token rotation is enabled before installing. Slack doesn’t let you disable it later.
-3. Open the same public HTTPS URL in your browser, click **Add to Slack** and approve access. Don’t start the install from `localhost`. Use separate Slack apps if you need the tunnel and deployment active at the same time.
+3. Open the same public HTTPS URL in your browser, click **Add to Slack** and approve access. Don’t start the install from `localhost`.
 
 After installing, you can link your local test app with `slack app link --environment local`. Review later manifest changes with `slack manifest diff` before running `slack manifest sync`.
 

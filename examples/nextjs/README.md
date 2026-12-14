@@ -48,11 +48,15 @@ This example uses HTTP, not Socket Mode. Start `npm run dev` for the initial URL
 
 ## Deploy to Vercel
 
-Click **Deploy to Vercel** above to clone only this example. Enter both values when prompted. Use the public production URL to [connect Slack](#connect-slack).
+Deploy your existing app with [Git](https://vercel.com/docs/git) or the [Vercel CLI](https://vercel.com/docs/cli/deploy). To start from this example instead, click **Deploy to Vercel** above. Set `SLACK_SIGNING_SECRET` and `SLACK_BOT_TOKEN` in Vercel before deploying.
+
+Use a separate Slack app for Production. [Connect it](#connect-slack) to your stable domain, not a tunnel or Preview URL.
 
 ## Connect Slack
 
-In [manifest.json](./manifest.json), replace all three `https://example.com` origins with your production or tunnel origin, without a trailing slash. Keep `/api/slack/events` on each URL.
+Keep your tunnel URLs in the local manifest. Edit a copy for Production.
+
+Use your HTTPS tunnel or Production domain for all three URLs in [manifest.json](./manifest.json). Keep `/api/slack/events` on each URL.
 
 - **Slack CLI:** Run `slack manifest sync` for the linked local app and select the project manifest. Stop `npm run dev`, leave the tunnel open and use `slack run` from now on. The [start hook](./.slack/hooks.json) starts Next.js.
 - **Vercel or manual setup:** Paste the JSON into Slack’s **App Manifest** and save it.
