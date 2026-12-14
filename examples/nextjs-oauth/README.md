@@ -8,6 +8,8 @@ This example uses `@vercel/slack-bolt@2.0.0-rc.1`, a prerelease of v2.
 
 ## Configure Slack and Redis
 
+The [Slack CLI](#slack-cli) can create your local app. For Vercel or manual setup:
+
 1. [Create a Slack app](https://api.slack.com/apps/new) **From scratch**. Use a separate app from the single-workspace example. Don’t install it yet.
 2. From **Basic Information → App Credentials**, copy `SLACK_SIGNING_SECRET`, `SLACK_CLIENT_ID` and `SLACK_CLIENT_SECRET`.
 3. Run `openssl rand -hex 32` twice. Use one result for `SLACK_STATE_SECRET` and the other for `TOKEN_ENCRYPTION_SECRET`. Keep both private and stable across instances. Changing the encryption secret makes existing installations unreadable.
@@ -29,7 +31,7 @@ cd my-slack-oauth-app
 slack env init
 ```
 
-Set the seven Slack and Redis values in `.env`. Use **Add to Slack** to install the app. Neither `slack run` nor `slack app install` runs the OAuth callback that saves the installation in Redis.
+Follow steps 3 and 4 in [Configure Slack and Redis](#configure-slack-and-redis) to set the generated secrets and Redis values in `.env`. **The manifest enables token rotation, which Slack doesn’t let you disable later.**
 
 ### create-next-app
 
@@ -44,7 +46,14 @@ Set the seven Slack and Redis values in `.env.local`. If you cloned the example,
 
 ### Start the server
 
-This example uses HTTP, not Socket Mode. Run `npm run dev`. In another terminal, start an HTTPS tunnel to the same port, for example `ngrok http 3000`. Keep both running to [connect Slack](#connect-slack).
+This example uses HTTP, not Socket Mode. Run `ngrok http 3000` in a separate terminal. In [manifest.json](./manifest.json), replace every `https://example.com` with the HTTPS origin ngrok prints. Keep the paths.
+
+- **Slack CLI**: Run `slack run` and select your test workspace. Run `slack app settings` in another terminal. Copy the signing secret, client ID and client secret into `.env`, then restart `slack run`.
+- **Manual setup**: Run `npm run dev` and [connect Slack](#connect-slack).
+
+With the CLI, open the ngrok URL and click **Add to Slack**. This runs the OAuth callback that saves the installation in Redis.
+
+[Next.js](./next.config.ts) reads the ngrok hostname from the event subscription URL. If it changes, update the manifest in your project and in Slack, then restart the server.
 
 ## Deploy to Vercel
 
@@ -56,11 +65,11 @@ Use a separate Slack app for Production. [Connect it](#connect-slack) to your st
 
 Keep your tunnel URLs in the local manifest. Edit a copy for Production.
 
-1. Use your HTTPS tunnel or Production domain for all three URLs in [manifest.json](./manifest.json). Keep the `/api/slack/events` and `/api/slack/oauth-redirect` paths.
+1. Use your ngrok or Production domain for all three URLs in [manifest.json](./manifest.json). Keep the `/api/slack/events` and `/api/slack/oauth-redirect` paths.
 2. Paste the JSON into Slack’s **App Manifest** and save it. Check that Slack verifies `POST /api/slack/events`. Under **OAuth & Permissions**, confirm token rotation is enabled before installing. Slack doesn’t let you disable it later.
 3. Open the same public HTTPS URL in your browser, click **Add to Slack** and approve access. Don’t start the install from `localhost`.
 
-After installing, you can link your local test app with `slack app link --environment local`. Review later manifest changes with `slack manifest diff` before running `slack manifest sync`.
+If you installed your local test app manually, link it with `slack app link --environment local`. Review later manifest changes with `slack manifest diff` before running `slack manifest sync`.
 
 ## Try it in Slack
 
