@@ -1,0 +1,32 @@
+{
+  "title": "Geistdocs Documentation",
+  "description": "Learn how to use and customize Geistdocs",
+  "root": true,
+  "pages": [
+    "index",
+    "getting-started",
+    "guides",
+    "env",
+    "deployment",
+    "migration",
+    "packages",
+    "configuration",
+    "---Internals---",
+    "syntax",
+    "provider",
+    "versioned-docs",
+    "proxy",
+    "---Components---",
+    "...components",
+    "---Features---",
+    "changelog",
+    "...",
+    "---AI---",
+    "open-in-chat",
+    "agent-readiness",
+    "webmcp",
+    "llms-txt",
+    "mixedbread-retrieval",
+    "ask-ai"
+  ]
+}

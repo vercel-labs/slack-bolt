@@ -1,6 +1,7 @@
 packages:
   - packages/*
   - examples/*
+  - apps/*
 # Use the local receiver when running examples in this workspace.
 overrides:
   "@vercel/slack-bolt": "workspace:*"

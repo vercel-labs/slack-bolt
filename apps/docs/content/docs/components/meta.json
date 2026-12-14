@@ -1,0 +1,30 @@
+{
+  "title": "Components",
+  "pages": [
+    "badge",
+    "api-methods",
+    "button",
+    "callout",
+    "code-block",
+    "collapsible",
+    "command-prompt",
+    "copy-prompt",
+    "details",
+    "dialog",
+    "dropdown-menu",
+    "image",
+    "input",
+    "link",
+    "navigation-menu",
+    "popover",
+    "scroll-area",
+    "steps",
+    "table",
+    "tabs",
+    "theme-switcher",
+    "toast",
+    "toggle",
+    "tooltip",
+    "video"
+  ]
+}

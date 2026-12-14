@@ -1,0 +1,4 @@
+{
+  "title": "API method badge examples",
+  "pages": ["get", "post", "put", "patch", "delete", "del", "head", "options"]
+}

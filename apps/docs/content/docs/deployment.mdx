@@ -1,0 +1,82 @@
+---
+title: Deploy to Vercel
+description: Learn how to deploy your Geistdocs site to Vercel
+type: guide
+summary: Deploy a Geistdocs site to Vercel with the required project settings and environment variables.
+prerequisites:
+  - /docs/getting-started
+  - /docs/env
+related:
+  - /docs/configuration
+---
+
+Deploy a Geistdocs site to Vercel as a Next.js app. Configure environment variables and the production URL before shipping. Public `@vercel/geistdocs` projects require no private npm access.
+
+<CopyPrompt text="Help me deploy this Geistdocs project to Vercel. Review the selected Geistdocs package, package scripts, environment variables, GitHub Actions authentication, and Vercel project settings. Verify private npm access only if the project uses @vercel/geistdocs-private.">
+  Help me deploy this Geistdocs project to Vercel. Review the selected package, scripts, environment variables, GitHub Actions authentication, and Vercel project settings. Verify private npm access only for `@vercel/geistdocs-private`.
+</CopyPrompt>
+
+<Callout title="Private package access">
+  `@vercel/geistdocs-private` depends on the restricted `@vercel/geistcn` and `@vercel/geistcn-assets` packages. Use it only in internal environments such as `front`, where installs and deployments already have access. Public repositories, including Vercel-owned OSS projects, should use `@vercel/geistdocs`.
+</Callout>
+
+## Prerequisites
+
+Before deploying, you need:
+
+- A [GitHub account](https://github.com) with your Geistdocs repository
+- A [Vercel account](https://vercel.com) (sign up at [vercel.com](https://vercel.com))
+- Your Vercel account connected to your GitHub account
+- Environment variables ready (see [Environment Variables](/docs/env))
+- Access to restricted `@vercel` npm packages if the project uses the Geistcn canary
+
+## Configure private package access
+
+The Geistcn canary depends on restricted `@vercel/geistcn` and `@vercel/geistcn-assets` packages. Package installation fails without npm authentication.
+
+For a Vercel deployment, ask `#help-core-platform` to add your Vercel project to the shared `NPM_TOKEN` environment variable list. Include the project link and the environments that need access. When `NPM_TOKEN` is available, Vercel creates the npm authentication configuration before installing dependencies. Do not copy the shared token into your repository or project documentation.
+
+For GitHub Actions, ask `#help-it` to add your repository to the allowlist for the `NPM_TOKEN` organization secret. Pass that secret to npm authentication during the install job:
+
+```yaml title=".github/workflows/check.yml"
+- uses: pnpm/action-setup@v4
+
+- uses: actions/setup-node@v4
+  with:
+    node-version: 20
+    cache: pnpm
+    registry-url: https://registry.npmjs.org
+
+- run: pnpm install
+  env:
+    NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+```
+
+Read [How do I use private dependencies with Vercel?](https://vercel.com/kb/guide/using-private-dependencies-with-vercel) for the platform's npm authentication behavior.
+
+## Deploy to Vercel
+
+To deploy from the Vercel dashboard:
+
+1. Go to [vercel.com/new](https://vercel.com/new)
+2. Select your Geistdocs repository
+3. Configure your project settings:
+   - **Framework Preset**: Next.js (automatically detected)
+   - **Build Command**: `pnpm build`
+   - **Output Directory**: `.next` (default)
+   - **Install Command**: `pnpm install`
+4. Add your environment variables (see [Environment Variables](/docs/env))
+5. Click "Deploy"
+
+## Deploy with Vertex-backed Ask AI
+
+If your site routes Ask AI through the central Vertex-backed proxy, configure both the Geistdocs site and the Vertex deployment before testing production chat.
+
+1. Generate a random token containing at least 32 bytes with `openssl rand -base64 32`.
+2. Set the token as `GEISTDOCS_VERTEX_PROXY_TOKEN` on the platform proxy deployment.
+3. Set `GEISTDOCS_CHAT_PROXY_URL` on the Geistdocs site to the platform proxy URL, including `/vertex`.
+4. Set the same token as `GEISTDOCS_CHAT_PROXY_TOKEN` on the Geistdocs site.
+5. Add the Geistdocs platform Vercel project as a Trusted Source in the Vertex deployment's Deployment Protection settings.
+6. Confirm the platform proxy can forward the Vercel OIDC token to Vertex in `x-vercel-trusted-oidc-idp-token`.
+
+The Geistdocs site does not need Vertex credentials. The site authenticates to the platform proxy with the shared bearer token, and the platform proxy authenticates to Vertex with Vercel OIDC and Trusted Sources.

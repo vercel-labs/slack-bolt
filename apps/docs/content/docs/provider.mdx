@@ -1,0 +1,141 @@
+---
+title: Geistdocs Provider
+description: The root provider component that handles notifications, search and analytics
+type: reference
+summary: The root provider component that wraps your application to handle toast notifications, search, and analytics.
+prerequisites:
+  - /docs/getting-started
+related:
+  - /docs/configuration
+---
+
+The `GeistdocsProvider` wraps the root of your application with package-managed UI state. It connects theme, search, AI chat, notifications, and optional analytics to the rest of your Geistdocs site.
+
+<CopyPrompt text="Review my Geistdocs provider setup. Check that the root layout wraps the app with GeistdocsProvider, that config is passed correctly, and that analytics, search, theme, and Ask AI behavior are wired safely.">
+  Review my Geistdocs provider setup. Check that the root layout wraps the app with `GeistdocsProvider`, that config is passed correctly, and that analytics, search, theme, and Ask AI behavior are wired safely.
+</CopyPrompt>
+
+## What it does
+
+The provider handles these behaviors:
+
+1. **Toast notifications**: Provides a global notification system for user feedback.
+2. **Analytics**: Integrates Vercel Analytics and Speed Insights when the local adapter includes them.
+3. **Search**: Configures the search dialog and connects it to your search API.
+4. **Ask AI**: Provides the client state used by the chat sidebar and page actions.
+5. **Theme shortcut**: Press `T` with no modifiers while the page has focus to switch between light and dark themes. The shortcut is disabled when a theme is forced.
+
+The shortcut is part of the package provider, so generated consumer projects get it by default. It does not run while an input, button, link, or other element has focus.
+
+## Usage
+
+Ensure your application is wrapped with the provider in your root layout:
+
+```tsx title="app/layout.tsx"
+import { GeistdocsProvider } from "@/components/geistdocs/provider";
+
+const Layout = ({ children }: LayoutProps) => (
+  <html lang="en">
+    <body>
+      <GeistdocsProvider>
+        <Navbar />
+        {children}
+      </GeistdocsProvider>
+    </body>
+  </html>
+);
+```
+
+The generated local adapter imports the package provider and passes your site config to it.
+
+## Search relevance
+
+`createSearchRoute` ranks pages before selecting their matching sections. Exact page titles come first, followed by exact `keywords` aliases. These matches retain every query word, so `use cache` ranks ahead of `Cache` for that query. They precede matches with English filler words removed and full-page matches weighted toward titles, keywords, and descriptions. Section overview pages use their navigation folder name instead of the generic “Overview” title. Lower-priority English matching ignores common filler words such as “how to” and “using”; other locales keep their existing tokenizers.
+
+Add a small set of search phrases to the canonical page's frontmatter:
+
+```yaml
+title: Generating Structured Data
+keywords:
+  - structured output
+  - structured outputs
+```
+
+Use phrases readers actually search for, and assign each alias to its canonical page. Avoid copying the same keywords onto every related page. English results must cover the whole query; if no page covers it, partial section matches remain available. Results contain at most 20 pages and two distinct matching snippets per page, retaining section links and breadcrumbs. Locale, visibility, and `filterPage` restrictions still apply.
+
+## Search scope
+
+A search index partitioned by version, section, or product usually wants the dialog to answer from the partition the reader is in. Pass that scope as `search.options.tag`:
+
+```tsx title="app/layout.tsx"
+<GeistdocsProvider config={config} search={{ options: { tag: "v5" } }}>
+```
+
+The dialog sends it to your search route as `?tag=v5`, alongside the query. Read it from the request URL and filter results with it. Leave the option unset and the parameter is omitted, so the request is unchanged.
+
+Pass the scope here rather than reading a header or a cookie in the route. The search client caches results per request URL for the lifetime of the page, so two scopes that produce the same URL share one cache entry, and the second reader is served the first reader's results.
+
+<Callout title="Requires a search route of your own">
+  `createSearchRoute` indexes pages without a `tag` field, and tagged queries match with `containsAll`, so a tag passed to the built-in route matches nothing.
+</Callout>
+
+### Let readers change the scope
+
+`tag` alone fixes the scope: it follows the page and a reader cannot override it. Pass `tags` as well to render the alternatives as pills under the results:
+
+```tsx title="app/layout.tsx"
+<GeistdocsProvider
+  config={config}
+  search={{
+    options: {
+      tag: "v5",
+      tags: [
+        { name: "v4", value: "v4" },
+        { name: "v5", value: "v5" },
+      ],
+      allowClear: true,
+      onTagChange: (value) => persist(value),
+    },
+  }}
+>
+```
+
+The selection starts at `tag` and follows it when the page changes, so navigating still re-scopes the dialog. `allowClear` adds a pill that searches everything, and `onTagChange` reports each pick for sites that remember it across sessions.
+
+## AI Sidebar
+
+When users open the AI chat on desktop, the provider automatically adds padding to prevent content from being hidden behind the sidebar. On mobile, the chat opens as a drawer instead, so no padding is needed.
+
+The provider detects the screen size and chat state.
+
+If Ask AI fails while rendering, its panel shows **Try again** and **Close** actions. The error remains scoped to the chat panel, so the documentation page and navigation stay available.
+
+## Toast Notifications
+
+The provider includes a global toast notification system. Use it anywhere in your app:
+
+```tsx title="page.tsx"
+"use client";
+
+import { useToasts } from "@vercel/geistdocs/components/toasts";
+
+export function StatusActions() {
+  const toast = useToasts();
+
+  // Trigger these from your event handlers:
+  toast.success({ text: "Changes saved" });
+  toast.warning({ text: "Review these changes" });
+  toast.error({ text: "Something went wrong" });
+}
+```
+
+## Analytics
+
+Vercel Analytics is automatically included and tracks:
+
+- Page views
+- Web Vitals
+- User interactions
+- Performance metrics
+
+No configuration needed - it works automatically when deployed on Vercel.

@@ -1,0 +1,547 @@
+---
+title: Configuration
+description: Configure a Geistdocs site through local adapter files and package APIs
+type: reference
+summary: Configure site metadata, navigation, AI features, page actions, translations, and local adapters.
+prerequisites:
+  - /docs/getting-started
+related:
+  - /docs/migration
+  - /docs/provider
+  - /docs/env
+  - /docs/guides/nested-navigation
+  - /docs/versioned-docs
+  - /docs/proxy
+---
+
+Configure Geistdocs through user-owned files in the generated project. Runtime features come from `@vercel/geistdocs`, while your local files control content, branding, routing adapters, and opt-in customization.
+
+<CopyPrompt text="Review this Geistdocs project configuration. Explain what each export in geistdocs.tsx does, identify which features are enabled, and suggest safe customizations that do not require editing package internals.">
+  Review this Geistdocs project configuration. Explain what each export in `geistdocs.tsx` does, identify which features are enabled, and suggest safe customizations that do not require editing package internals.
+</CopyPrompt>
+
+## Configuration files
+
+| File | Purpose |
+| --- | --- |
+| `geistdocs.tsx` | Site-level settings, including logo, nav, GitHub repo, AI prompt, agent-readiness metadata, translations, and feature flags. |
+| `next.config.ts` | Composes Fumadocs MDX, discovers App Router routes, and configures Next.js. |
+| `source.config.ts` | Configures Fumadocs collections with the package-provided schema, Markdown plugins, and syntax theme. |
+| `lib/geistdocs/config.tsx` | Converts `geistdocs.tsx` exports into the package config using `defineConfig`. |
+| `source.config.ts` | Configures Fumadocs collections with package-safe schemas and Markdown processing. |
+| `lib/geistdocs/source.ts` | Connects Fumadocs content collections to the package source adapter. |
+| `components/geistdocs/mdx-components.tsx` | Adds or overrides MDX components. |
+| `components/geistdocs/docs-layout.tsx` | Customizes the package-backed docs layout, including optional sidebar content. |
+| `app/[lang]/docs/[[...slug]]/page.tsx` | Configures the package docs page renderer. |
+| `app/[lang]/agents.md/route.ts` | Configures the agent-readiness entry point. |
+| `app/[lang]/.well-known/mcp.json/route.ts` | Configures MCP server discovery. |
+| `app/[lang]/openapi.json/route.ts` | Serves an OpenAPI document for the site's own search, chat, and Markdown endpoints. |
+| `app/[lang]/llms.txt/route.ts` | Configures the all-docs Markdown endpoint. |
+| `app/[lang]/llms.mdx/[[...slug]]/route.ts` | Configures single-page Markdown responses. |
+| `proxy.ts` | Configures markdown negotiation, AI-agent rewrites, request tracking, and custom request hooks. |
+| `content/docs/meta.json` | Controls sidebar order and section labels. |
+
+Read [Configure sidebar navigation](/docs/guides/nested-navigation) for page ordering, titled separators, folder indexes, nested folders, and custom navigation links.
+
+## `geistdocs.tsx`
+
+The root `geistdocs.tsx` file is the primary configuration surface:
+
+```tsx title="geistdocs.tsx"
+import type { GeistdocsNavbarBrand } from "@vercel/geistdocs/config";
+
+export const navbarBrand: GeistdocsNavbarBrand = "vercel";
+
+export const Logo = () => <span>My Docs</span>;
+
+export const github = {
+  owner: "my-org",
+  repo: "my-repo",
+  branch: "main",
+  editPath: "content/docs/{path}",
+};
+
+export const nav = [
+  { label: "Docs", href: "/docs" },
+  { label: "GitHub", href: "https://github.com/my-org/my-repo" },
+];
+
+export const title = "My Documentation";
+
+export const prompt =
+  "You are a helpful assistant that answers questions about My Documentation.";
+
+export const suggestions = [
+  "How do I get started?",
+  "How do I deploy?",
+];
+
+export const agent = {
+  product: {
+    name: "My Product",
+    description: "My Product helps teams build and deploy applications.",
+  },
+};
+
+export const translations = {
+  en: { displayName: "English" },
+};
+
+export const basePath: string | undefined = undefined;
+export const siteId: string | undefined = undefined;
+```
+
+### Choose a navbar brand
+
+Set the optional `navbarBrand` export to `"vercel"` (default) or `"labs"`:
+
+```tsx title="geistdocs.tsx"
+import type { GeistdocsNavbarBrand } from "@vercel/geistdocs/config";
+
+export const navbarBrand: GeistdocsNavbarBrand = "labs";
+```
+
+The generated `lib/geistdocs/config.tsx` forwards this export to `defineConfig`. Existing sites can forward it in their adapter or set `navbarBrand: "labs"` directly in `defineConfig`. Private projects use the type from `@vercel/geistdocs-private/config`.
+
+Labs links to [vercel.com/labs](https://vercel.com/labs) and adapts to light and dark themes. Set `navbarVariant: "vercel-labs"` in `defineConfig` to use the Labs mark and show the Labs products and experiments menu. The previous `"standard"` value remains supported as an alias for `"vercel"`. The `"oss"` (default) layout keeps your project's `Logo` and `logoHref` separate from the brand and shows the OSS product menu. The `"vercel"` layout shows the selected brand mark, with no separator, project logo, or product menu.
+
+For new projects, both CLIs accept `--brand labs`; omitting it or using `--brand vercel` preserves the defaults. See [Create a Labs starter](/docs/getting-started#create-a-labs-starter).
+
+### Skip prefetching a navbar link
+
+Navbar links prefetch their page as soon as they are visible, so a click renders it instantly. Every page load downloads those pages, so set `prefetch: false` on a link to a large page most visitors skip:
+
+```tsx title="geistdocs.tsx"
+export const nav = [
+  { label: "Docs", href: "/docs" },
+  { label: "Changelog", href: "/changelog", prefetch: false },
+];
+```
+
+The page then loads when the link is clicked.
+
+### Group navbar links into a dropdown
+
+A `nav` entry can group related links into a dropdown. Provide `items` instead of `href`. Each item needs a `label` and an `href`, and takes an optional `section`:
+
+```tsx title="geistdocs.tsx"
+export const nav = [
+  { label: "Docs", href: "/docs" },
+  {
+    label: "Resources",
+    items: [
+      { label: "Cookbook", href: "/cookbook", section: "Learn" },
+      { label: "Templates", href: "/templates", section: "Build" },
+      { label: "GitHub", href: "https://github.com/my-org/my-repo" },
+    ],
+  },
+];
+```
+
+On desktop, the group opens as a full-width panel below the navbar, following the vercel.com header pattern and matching the OSS products flyout. `section` values become column headings, preserving first-seen order; items without a `section` group into a column headed by the dropdown's own label. In the mobile menu, the group renders as a collapsible section. External URLs open in a new tab and show an external-link arrow.
+
+## `defineConfig`
+
+`lib/geistdocs/config.tsx` converts your root exports into a package config. Most projects only need the generated defaults:
+
+```tsx title="lib/geistdocs/config.tsx"
+import { defineConfig } from "@vercel/geistdocs/config";
+import {
+  agent,
+  ai,
+  basePath,
+  github,
+  Logo,
+  nav,
+  navbarBrand,
+  prompt,
+  siteId,
+  suggestions,
+  title,
+  translations,
+} from "@/geistdocs";
+
+export const config = defineConfig({
+  title,
+  agent,
+  defaultLanguage: "en",
+  logo: <Logo />,
+  github,
+  nav,
+  navbarBrand,
+  basePath,
+  siteId,
+  translations,
+  ai: {
+    prompt,
+    suggestions,
+    ...ai,
+  },
+});
+```
+
+The navbar wordmark (`logo`) links to the site root by default. Set `logoHref` to keep visitors on the docs when the root redirects elsewhere — for example `logoHref: "/docs/getting-started"`. Like other navbar links, the href is prefixed with the active non-default language.
+
+Advanced sites can add `content` and `versions` metadata so local adapters and custom UI share one configuration object:
+
+```tsx title="lib/geistdocs/config.tsx"
+export const config = defineConfig({
+  // ...
+  content: [
+    { id: "docs", label: "Docs", dir: "content/docs", route: "/docs" },
+    {
+      id: "cookbook",
+      label: "Cookbook",
+      dir: "content/cookbook",
+      route: "/cookbook",
+    },
+  ],
+  versions: {
+    current: "v6",
+    items: [
+      { id: "v6", label: "v6 latest" },
+      { id: "v5", label: "v5", href: "https://v5.example.com/:path*" },
+    ],
+  },
+});
+```
+
+The `ai` config accepts `retrieval: "mixedbread"` to use semantic documentation retrieval and `eveAgent` to answer Ask AI requests with a hosted eve framework agent:
+
+```tsx title="geistdocs.tsx"
+export const ai = {
+  retrieval: "mixedbread",
+  eveAgent: {
+    url: "https://help-eve.example.dev",
+    prewarm: true,
+  },
+};
+```
+
+Set `eveAgent.prewarm` when preparing a durable session while a reader types is appropriate for the site. Fresh-session creation requires eve 0.59 or newer. With eve 0.83 or newer, the same option also prepares existing conversations before follow-up messages, preserving the session and allowing Send to proceed without waiting.
+
+The `ai` config also controls the chat panel and its route:
+
+| Option                   | Type                                                | Default       | Description                                                                                       |
+| ------------------------ | --------------------------------------------------- | ------------- | ------------------------------------------------------------------------------------------------- |
+| `endpoint`               | `string`                                            | `"/api/chat"` | App-local path of the chat route. `basePath` is added automatically. Invalid paths throw.         |
+| `title`                  | `string`                                            | `"Ask AI"`    | Chat panel heading and accessible label.                                                          |
+| `suggestions`            | `(string \| { text: string; icon?: ReactNode })[]` | `[]`          | Suggested prompts. The first four distinct prompts are shown, and strings render without an icon. |
+| `history.retentionDays`  | `number`                                            | `30`          | Days a stored conversation is kept after its most recent message. `0` stores no history, and `Infinity` never expires it. |
+| `messageFeedback`        | `boolean`                                           | `true`        | Show thumbs up and thumbs down buttons on finished answers and send votes to the Geistdocs feedback service. Set to `false` to hide them. |
+| `share`                  | `GeistdocsAIShareConfig`                            | `undefined`   | Show a Share chat action backed by your persistence endpoint and public shared-conversation route. |
+| `toolLabels`             | `Record<string, string>`                            | `{}`          | Activity label shown while a named tool runs, such as `{ web_search: "Searching..." }`. Other tools show `Running <tool name>...`. |
+
+```tsx title="geistdocs.tsx"
+export const ai = {
+  endpoint: "/api/ai-chat",
+  title: "Ask Acme AI",
+  history: { retentionDays: 7 },
+  share: {
+    endpoint: "/api/ai-chat/share",
+    path: "/ai-chat",
+  },
+};
+```
+
+The endpoint receives `{ messages, hostPath, summary? }` and must return `{ shareId }`. The public route at `path/<shareId>` must display the saved conversation. Both paths are app-local; Geistdocs adds `basePath` automatically. See [Share a conversation](/docs/ask-ai#share-a-conversation) for the full contract.
+
+See [Ask AI](/docs/ask-ai) for the full eve agent mode behavior, including authentication, for moving the chat route adapter when you set `endpoint`, for what a `messageFeedback` vote sends, and for matching a production Vertex or eve setup with `toolLabels` and the server-only `createChatRoute` options. Read [Improve Ask AI answers with Mixedbread](/docs/mixedbread-retrieval) before enabling semantic retrieval.
+
+Use [Versioned docs](/docs/versioned-docs) for versioned source setup and [Proxy and markdown routes](/docs/proxy) for route mappings.
+
+## Single-language sites
+
+A site with one language can drop the `[lang]` route segment by setting `singleLanguage: true` in `defineConfig`. Routes then live directly under `app/`, the proxy skips locale rewrites, and route factories resolve every request to `defaultLanguage`. `translations` may only list `defaultLanguage`. Public URLs, `.md` routes, `llms.txt`, and `agents.md` keep their paths.
+
+## `source.config.ts`
+
+Use the source-config-safe package export in `source.config.ts`. This file is evaluated by `fumadocs-mdx` during install and build, so it should avoid imports from runtime component entry points such as `@vercel/geistdocs/mdx`.
+
+```ts title="source.config.ts"
+import {
+  defineGeistdocsSourceConfig,
+  geistdocsFrontmatterSchema,
+  geistdocsMetaSchema,
+} from "@vercel/geistdocs/source-config";
+import { defineDocs } from "fumadocs-mdx/config";
+
+export const docs = defineDocs({
+  dir: "content/docs",
+  docs: {
+    schema: geistdocsFrontmatterSchema,
+    postprocess: {
+      includeProcessedMarkdown: true,
+    },
+  },
+  meta: {
+    schema: geistdocsMetaSchema,
+  },
+});
+
+export default defineGeistdocsSourceConfig();
+```
+
+### Code highlighter (public package)
+
+The public package uses [Highlights](https://diffs.com/highlights), which tokenizes code with WebAssembly lexers while keeping the JavaScript MDX compiler. Geist colors, titles, icons, tabs and `[!code ...]` annotations are preserved. Some token colors differ from Shiki, and unsupported languages render as plain text. To use Shiki's TextMate grammars instead, pass `highlighter: "shiki"`:
+
+```ts title="source.config.ts"
+export default defineGeistdocsSourceConfig({ highlighter: "shiki" });
+```
+
+Set `highlighter: false` or `mdxOptions.rehypeCodeOptions: false` to disable built-in highlighting when providing your own plugin. A `rehypePlugins` callback can also remove or replace Fumadocs' default highlighter without Highlights being added back.
+
+The private package retains its existing Shiki pipeline. The `highlighter` option above is available only in the public package.
+
+To serve docs from the site root, use `route: "/"` in `content` and `baseUrl: "/"` in `createSource`. Root-mounted docs need explicit `markdownRoutes`; Geistdocs does not infer a broad `/*path` mapping because it can capture homepages and non-docs app routes.
+
+## Page URLs
+
+Page URLs come from content file paths. To change them without renaming files, pass `slugs` to `createSource`. It receives the file `path` and the default `slugs`, with folder groups and a trailing `index` already removed, and returns the slugs to use:
+
+```ts title="lib/geistdocs/source.ts"
+export const geistdocsSource = createSource({
+  docs,
+  config,
+  slugs: ({ slugs }) => slugs.map((slug) => slug.toLowerCase()),
+});
+```
+
+With this transform, `errors/NOT_FOUND.mdx` is served at `/docs/errors/not_found`. The function runs once per content file: a translated file's `path` keeps its language suffix (`guide.cn.mdx`), and a page that falls back to the default language uses the default-language result. The new URLs apply to routes, the page tree, Markdown routes, the sitemap, and `llms.txt`. Geistdocs throws when two pages resolve to the same URL. Redirect links that use the old URLs, for example with a `before` hook in `createProxy`.
+
+## Next.js base paths
+
+When Next.js mounts the application below a path, set the same value in `next.config.ts` and Geistdocs config:
+
+```ts title="next.config.ts"
+import { createGeistdocs } from "@vercel/geistdocs/next";
+import type { NextConfig } from "next";
+
+const withGeistdocs = createGeistdocs();
+
+const config: NextConfig = {
+  basePath: "/docs",
+  cacheComponents: true,
+  partialPrefetching: true,
+};
+
+export default withGeistdocs(config);
+```
+
+```tsx title="geistdocs.tsx"
+export const basePath = "/docs";
+```
+
+Keep `content.route`, source `baseUrl`, navigation links, `getPageUrl`, search results, and proxy `markdownRoutes` app-local. Next.js applies the mount prefix to navigation. Geistdocs applies `basePath` separately to public page actions, Markdown metadata, generated Markdown and sitemap links, Ask AI citations, RSS discovery, and proxy rewrites.
+
+For example, a root-mounted source with `baseUrl: "/"` still uses `page.url === "/guide"`. The public page is `/docs/guide`, and its Markdown URL is `/docs/guide.md`. The root page uses `/docs/index.md`.
+
+## Page actions
+
+An icon-only **Copy page** button sits beside the page title. **Give feedback** and **Edit this page on GitHub** sit below the table of contents so they stay available while you read. On mobile, an inline row below the title offers Copy, View Markdown, and Ask AI. These actions are enabled by default and can be disabled through `defineConfig` in `lib/geistdocs/config.tsx`:
+
+```tsx title="lib/geistdocs/config.tsx"
+export const config = defineConfig({
+  // ...
+  pageActions: {
+    editSource: false,
+    copyPage: true,
+    askAI: true,
+    menu: false,
+    openInChat: true,
+  },
+  feedback: {
+    enabled: false,
+  },
+});
+```
+
+Set `menu: true` to add an actions dropdown beside **Copy page** on desktop, with View as Markdown, Open in v0 and other chats, and Ask AI. The menu is off by default, so sites that don't opt in never download its code. `openInChat` only applies to the menu. Edit on GitHub stays below the table of contents either way.
+
+`github.editPath` controls the file path used by the "Edit this page on GitHub" action. Use `{path}` where the page path should be inserted. For monorepos, include the app directory, such as `apps/docs/content/docs/{path}`.
+
+## Page visibility
+
+Use frontmatter to control whether a page appears in package-owned machine-readable surfaces:
+
+```mdx title="content/docs/internal-note.mdx"
+---
+title: Internal note
+description: Hidden from public indexes
+internal: true
+---
+```
+
+`internal: true` excludes a page from `llms.txt`, `sitemap.md`, search, and chat. `noindex: true` adds `robots: noindex` metadata and excludes the page from `sitemap.md`. Use `excludeFrom` for per-surface control:
+
+```mdx
+---
+title: Draft guide
+excludeFrom:
+  - chat
+  - search
+---
+```
+
+Optional `tags`, `keywords`, and `canonical` frontmatter are also recognized by the package runtime.
+
+### Gate page access per request
+
+Use `createDocsPage({ canViewPage })` when route state, authentication, or another request-specific policy controls access to HTML pages. A denied page returns the standard Next.js not-found response. The same policy filters page metadata, breadcrumbs, previous and next links, and the tree returned by `getPageTree`.
+
+Keep the page factory in a shared app-owned module so the page and layout use the same policy:
+
+```tsx title="lib/geistdocs/docs-page.tsx"
+import {
+  createDocsPage,
+  type DocsPageParams,
+} from "@vercel/geistdocs/pages/docs";
+import { config } from "./config";
+import { geistdocsSource } from "./source";
+
+interface PageParams extends DocsPageParams {
+  audience: string;
+}
+
+export const docsPage = createDocsPage<PageParams>({
+  config,
+  source: geistdocsSource,
+  canViewPage: (page, { params }) =>
+    page.data.preview !== true || params.audience === "preview",
+});
+```
+
+Use `docsPage.getPageTree(params)` for the layout tree instead of reading the source tree directly:
+
+```tsx title="app/[lang]/[audience]/docs/layout.tsx"
+import { DocsLayout } from "@/components/geistdocs/docs-layout";
+import { docsPage } from "@/lib/geistdocs/docs-page";
+
+const Layout = async ({
+  children,
+  params,
+}: LayoutProps<"/[lang]/[audience]/docs">) => (
+  <DocsLayout tree={await docsPage.getPageTree(await params)}>
+    {children}
+  </DocsLayout>
+);
+
+export default Layout;
+```
+
+`canViewPage` controls request-specific HTML access. Machine-readable indexes and Ask AI need one stable, cacheable public corpus. Define a synchronous `filterPublicPage` function. Pass it as `canViewPage` to `createDocsMarkdownRoute`, and as `filterPage` to `createLlmsRoute`, `createSitemapMarkdownRoute`, `createSearchRoute`, `createSearchExportRoute`, and `createChatRoute`:
+
+```ts title="lib/geistdocs/page-access.ts"
+export const filterPublicPage = (page: { data: { preview?: boolean } }) =>
+  page.data.preview !== true;
+```
+
+Consumers choose the frontmatter field and access provider. Geistdocs does not require a specific authentication or feature flag system.
+
+## Last modified dates
+
+`sitemap.md` entries include a `Lastmod` field and RSS items carry a publish date when a page has a last-modified date. Geistdocs resolves the date for each page in this order:
+
+1. The page's `lastModified` frontmatter value.
+2. The file's most recent git commit date.
+3. No date. The sitemap entry omits `Lastmod` and the RSS item falls back to the build date.
+
+Set `lastModified` in frontmatter when a page needs a stable, editor-controlled date:
+
+```mdx title="content/docs/example.mdx"
+---
+title: Example page
+description: An example documentation page
+lastModified: 2026-07-01
+---
+```
+
+Git-based dates require full git history at build time. Vercel builds use a shallow clone by default, so pages that were not changed in the cloned history have no reachable commit date and their entries omit `Lastmod`. To make git-based dates work on Vercel, set the `VERCEL_DEEP_CLONE=true` environment variable on your project so builds clone the full history.
+
+## User-owned adapters
+
+Adapter files are safe to edit. Package updates do not overwrite them.
+
+For example, add a custom MDX component:
+
+```tsx title="components/geistdocs/mdx-components.tsx"
+import { createMdxComponents } from "@vercel/geistdocs/mdx";
+import type { MDXComponents } from "mdx/types";
+
+const ProductCard = ({ name }: { name: string }) => <div>{name}</div>;
+
+export const getMDXComponents = (components?: MDXComponents): MDXComponents =>
+  createMdxComponents({
+    ProductCard,
+    ...components,
+  });
+```
+
+Then use it in MDX:
+
+```mdx
+<ProductCard name="My product" />
+```
+
+## Docs page adapter
+
+`createDocsPage` accepts hooks for route-specific behavior:
+
+```tsx title="app/[lang]/docs/[[...slug]]/page.tsx"
+const docsPage = createDocsPage({
+  config,
+  source: geistdocsSource,
+  getPageUrl: ({ page }) => page.url,
+  openGraph: {
+    images: true,
+  },
+  metadata: ({ metadata }) => metadata,
+  mdx: ({ link }) => getMDXComponents({ a: link }),
+  tableOfContent: {
+    header: <div className="mb-3">Above the table of contents</div>,
+    footer: <div className="mt-3">Below the table of contents</div>,
+  },
+});
+```
+
+### Markdown in custom page headers
+
+By default, `renderTop` receives the full page Markdown. If the hook only reads page data, opt out of that conversion:
+
+```tsx title="app/[lang]/docs/[[...slug]]/page.tsx"
+const docsPage = createDocsPage({
+  config,
+  source: geistdocsSource,
+  renderTopMarkdown: false,
+  renderTop: ({ data }) => <MobileDocsBar toc={data.toc} />,
+});
+```
+
+`renderTopMarkdown` defaults to `true` for backward compatibility. Setting it to `false` passes `markdown: ""` to `renderTop`, unless `pageActions.getExtraActions` also needs Markdown; in that case both hooks receive the full Markdown. Leave the default when your header reads `markdown`.
+
+Both package variants support this option. Newly generated sites opt out for their TOC-only header. Existing consumers can add `renderTopMarkdown: false` to their local `createDocsPage` call after confirming that `renderTop` does not use Markdown. Updating the package does not overwrite local adapters. This option does not change per-page Markdown routes, `llms.txt`, search exports, or metadata.
+
+### Page URLs and metadata
+
+Use `getPageUrl` when the app-local route differs from the source URL, such as `/v5/docs`. Geistdocs keeps that value app-local for previous and next navigation, then derives the public action URL with `config.basePath`.
+
+For unusual deployments, `getPublicPageUrl` can override the public HTML URL and `getMarkdownUrl` can override the Copy Page, View as Markdown, and metadata URL. Most sites should use the package defaults so these surfaces cannot drift apart.
+
+Set `openGraph.images` to `true` only when your site includes the Geistdocs OG route. Use `metadata` to set canonical URLs, `robots`, or custom Open Graph fields for a specific route. The `tableOfContent.header` and `tableOfContent.footer` slots render immediately above and below the table of contents.
+
+Section landing pages that use `title: Overview` produce a distinct document `<title>` automatically: Geistdocs substitutes the parent section label (for example, `Channels`) so browser tabs and search results stay meaningful instead of repeating "Overview". The visible page heading and breadcrumb are unchanged, and other pages keep their own title. Use the `metadata` callback to override the resolved title for a specific route.
+
+Geistdocs wraps resolved documentation pages in a Next.js error boundary. Unexpected rendering failures show a generic **Try again** action while the navbar and sidebar remain available. Framework signals such as `notFound()` and `redirect()` continue to use their standard Next.js behavior.
+
+Package-owned links fully prefetch documentation destinations. Pages returned by `generateStaticParams` therefore navigate directly to their complete static content without showing transient fallback UI.
+
+## Package-owned runtime
+
+Do not edit files inside `node_modules/@vercel/geistdocs`. Update the package instead:
+
+```bash title="Terminal"
+pnpm exec geistdocs update
+```
+
+If a release adds an optional prop or config field, opt into it by editing the relevant local adapter file. Existing adapters should keep compiling unless a release includes a breaking API change.

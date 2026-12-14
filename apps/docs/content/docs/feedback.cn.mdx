@@ -1,0 +1,89 @@
+---
+title: 反馈
+description: 使用基于情感的交互式小部件收集用户反馈并创建 GitHub Issues
+type: integration
+summary: 收集用户情感反馈并自动创建结构化 GitHub Issues 的交互式反馈小部件。
+prerequisites:
+  - /docs/getting-started
+related:
+  - /docs/provider
+  - /docs/configuration
+---
+
+反馈功能允许阅读者通过交互式小部件分享他们对文档页面的看法。反馈会自动以 issues 的形式发布到集中管理的 GitHub 仓库，便于跟踪、标记和响应用户输入。
+
+## 工作原理
+
+反馈小部件会显示在每个文档页面的目录侧边栏中。当用户点击“提供反馈”时，他们可以：
+
+1. 撰写他们的反馈信息
+2. 选择表示其体验的情感（🤩、🙂、😕、😭）
+3. 可选地提供他们的姓名和电子邮件
+4. 提交他们的反馈
+
+### 反馈工作流
+
+当反馈被提交时：
+
+1. 反馈会根据 JSON 模式进行验证
+2. 在配置的反馈仓库中创建一个新的 GitHub Issue
+3. 根据情感、主题和其他元数据自动应用标签
+4. 用户详情和元数据被格式化为结构化的 markdown 表格
+
+每条反馈都会创建一个单独的 issue，便于单独跟踪和解决。
+
+### 对 Ask AI 回答的反馈
+
+默认情况下，读者可以对每个 Ask AI 回答点"赞"或"踩"；设置 `ai.messageFeedback: false` 可隐藏按钮。Ask AI 回答的投票会发送到同一个反馈服务，并使用相同的 `siteId` 标签。每次投票都会创建一个带有 `thumbs-up` 或 `thumbs-down` 标签的 issue，其 note 以 `[Ask AI]` 开头，便于区分回答反馈和页面反馈。由于 Ask AI 不会询问原因，"踩"的 issue 还会带有 `reason-empty` 标签。每次投票发送的字段请参阅[向 AI 提问](/docs/ask-ai)中的“收集对回答的反馈”一节。
+
+## 反馈架构
+
+API 接受以下字段：
+
+| Field     | Type   | Required | Max Length | Description                           |
+| --------- | ------ | -------- | ---------- | ------------------------------------- |
+| `note`    | string | 是       | 16,384     | 反馈消息                              |
+| `url`     | string | 否       | 1,024      | 提交反馈的页面 URL                    |
+| `emotion` | string | 否       | 1          | 表示用户情感的表情符号                |
+| `topic`   | string | 否       | 1,024      | 反馈主题/类别                         |
+| `name`    | string | 否       | 1,024      | 用户姓名                              |
+| `email`   | string | 否       | 1,024      | 用户电子邮件                          |
+| `ua`      | string | 否       | 256        | 用户代理字符串                        |
+| `label`   | string | 否       | 64         | 用于 issue 的自定义标签               |
+| `thumbs`  | string | 否       | 4          | 赞成/反对 指示器                      |
+| `reason`  | string | 否       | 10         | 不赞成的原因                          |
+| `plan`    | string | 否       | 10         | 用户的计划类型                        |
+
+附加字段会作为元数据被捕获并显示在 issue 正文中。
+
+## 功能
+
+### 自动标记
+
+Issues 会根据以下内容自动添加标签：
+
+- **情感**: `emotion-amazed`, `emotion-happy`, `emotion-sad`, `emotion-cry`
+- **主题**: `topic-{topic-name}`
+- **计划**: `{plan}-plan`
+- **赞/踩**: `thumbs-up`, `thumbs-down`
+- **原因**: `reason-{reason}`（用于不赞成）
+- **自定义标签**: 通过 `label` 字段传入的任何标签
+- **默认标签**: `unresolved`, `vercel-site`
+
+### 结构化的 Issue 正文
+
+每个 issue 包含格式化的 markdown 正文，包含：
+
+- 反馈内容
+- 提交反馈的页面 URL
+- 用户详情表（电子邮件、上下文、IP、用户代理）
+- 用于任何附加字段的元数据表
+
+### 元数据支持
+
+在请求正文中传递任何附加字段，它们将被作为元数据捕获并显示在 issue 的单独表格中。这允许你包含：
+
+- 用户 ID
+- 功能开关
+- 实验分组
+- 自定义跟踪数据
