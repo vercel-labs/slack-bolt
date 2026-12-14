@@ -8,6 +8,8 @@ This example uses `@vercel/slack-bolt@2.0.0-rc.1`, a prerelease of v2.
 
 ## Create a Slack app
 
+The [Slack CLI](#slack-cli) can create your local app. For Vercel or manual setup:
+
 1. [Create a Slack app](https://api.slack.com/apps/new) **From scratch** in a test workspace.
 2. Under **OAuth & Permissions → Bot Token Scopes**, add `app_mentions:read`, `chat:write` and `commands`. Install the app to your workspace.
 3. Use the signing secret from **Basic Information** for `SLACK_SIGNING_SECRET`. For Vercel or local development without the Slack CLI, also set `SLACK_BOT_TOKEN` to the bot user OAuth token from **OAuth & Permissions**.
@@ -26,10 +28,9 @@ slack create my-slack-app -t vercel-labs/slack-bolt \
   --subdir examples/nextjs
 cd my-slack-app
 slack env init
-slack app link --environment local
 ```
 
-Enter the **App ID** from the test app’s **Basic Information** page. Set `SLACK_SIGNING_SECRET` in `.env`. Leave `SLACK_BOT_TOKEN` blank. `slack run` supplies it.
+If you already installed a test app, link it with `slack app link --environment local` before starting the server.
 
 ### create-next-app
 
@@ -44,7 +45,12 @@ Set both values in `.env.local`. If you cloned the example, run `npm install` fi
 
 ### Start the server
 
-This example uses HTTP, not Socket Mode. Start `npm run dev` for the initial URL verification, even if you use the CLI. In another terminal, start an HTTPS tunnel to the same port, for example `ngrok http 3000`. Keep both running to [connect Slack](#connect-slack).
+This example uses HTTP, not Socket Mode. Run `ngrok http 3000` in a separate terminal. In [manifest.json](./manifest.json), replace every `https://example.com` with the HTTPS origin ngrok prints. Keep the paths.
+
+- **Slack CLI**: Run `slack run` and select your test workspace. Run `slack app settings` in another terminal. Copy the signing secret from **Basic Information** into `SLACK_SIGNING_SECRET` in `.env`, then restart `slack run`. Leave `SLACK_BOT_TOKEN` blank. The CLI supplies it.
+- **Manual setup**: Run `npm run dev` and [connect Slack](#connect-slack).
+
+[Next.js](./next.config.ts) reads the ngrok hostname from the event subscription URL. If it changes, update the manifest in your project and in Slack, then restart the server.
 
 ## Deploy to Vercel
 
@@ -56,10 +62,9 @@ Use a separate Slack app for Production. [Connect it](#connect-slack) to your st
 
 Keep your tunnel URLs in the local manifest. Edit a copy for Production.
 
-Use your HTTPS tunnel or Production domain for all three URLs in [manifest.json](./manifest.json). Keep `/api/slack/events` on each URL.
+Use your ngrok or Production domain for all three URLs in [manifest.json](./manifest.json). Keep `/api/slack/events` on each URL.
 
-- **Slack CLI:** Run `slack manifest sync` for the linked local app and select the project manifest. Stop `npm run dev`, leave the tunnel open and use `slack run` from now on. The [start hook](./.slack/hooks.json) starts Next.js.
-- **Vercel or manual setup:** Paste the JSON into Slack’s **App Manifest** and save it.
+For Vercel or manual setup, paste the JSON into Slack’s **App Manifest** and save it. For a linked local app, use `slack manifest sync` and select the project manifest.
 
 Under **Event Subscriptions**, confirm Slack verified the request URL. Slack must be able to reach it without signing in to Vercel. Update all three URLs whenever the origin changes.
 
