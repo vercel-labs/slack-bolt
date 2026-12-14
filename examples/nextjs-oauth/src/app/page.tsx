@@ -20,7 +20,7 @@ export default function Home() {
         <a className="primary" href="/api/slack/install">
           Add to Slack <span aria-hidden="true">↗</span>
         </a>
-        <a href="https://github.com/vercel-labs/slack-bolt/tree/master/examples/nextjs-oauth">
+        <a href="https://github.com/vercel-labs/slack-bolt/tree/main/examples/nextjs-oauth">
           View source <span aria-hidden="true">↗</span>
         </a>
       </div>

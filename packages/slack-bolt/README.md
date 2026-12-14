@@ -5,14 +5,16 @@
 
 A [Slack Bolt](https://docs.slack.dev/tools/bolt-js/) receiver for [Vercel Functions](https://vercel.com/docs/functions).
 
-If you’re upgrading from v1, follow the [v2 migration guide](https://github.com/vercel-labs/slack-bolt/blob/master/packages/slack-bolt/MIGRATION.md).
+v2 is a prerelease. If you need stable v1 docs, use the [v1.7.9 tag](https://github.com/vercel-labs/slack-bolt/tree/%40vercel%2Fslack-bolt%401.7.9/packages/slack-bolt). If you’re upgrading from v1, follow the [v2 migration guide](https://github.com/vercel-labs/slack-bolt/blob/main/packages/slack-bolt/MIGRATION.md).
 
 ## Installation
 
 `@vercel/slack-bolt` requires Node.js 22.19.0 or later and `@slack/bolt` `^4.7.3` or `^5.0.0`.
 
+Install the v2 prerelease with `@canary`:
+
 ```bash
-pnpm add @slack/bolt @vercel/slack-bolt
+pnpm add --save-exact @slack/bolt @vercel/slack-bolt@canary
 ```
 
 ## API reference
@@ -98,6 +100,6 @@ For apps that support multiple workspaces, these receiver options configure [Bol
 
 Start with a Next.js example:
 
-- [Single workspace](https://github.com/vercel-labs/slack-bolt/tree/master/examples/nextjs)
-- [Multiple workspaces with OAuth](https://github.com/vercel-labs/slack-bolt/tree/master/examples/nextjs-oauth)
-- [Preview deployments](https://github.com/vercel-labs/slack-bolt/tree/master/examples/nextjs-preview)
+- [Single workspace](https://github.com/vercel-labs/slack-bolt/tree/main/examples/nextjs)
+- [Multiple workspaces with OAuth](https://github.com/vercel-labs/slack-bolt/tree/main/examples/nextjs-oauth)
+- [Preview deployments](https://github.com/vercel-labs/slack-bolt/tree/main/examples/nextjs-preview)

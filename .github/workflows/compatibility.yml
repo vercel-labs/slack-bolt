@@ -6,7 +6,7 @@ on:
   workflow_call:
     inputs:
       snapshot:
-        description: Apply pending changesets for a manual canary or stable dry run
+        description: Apply pending changesets for canary, rc, or stable dry run
         type: string
         default: ""
     outputs:
@@ -38,10 +38,25 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
+      - name: Check release policy helpers
+        if: github.event_name == 'pull_request'
+        run: node --test .github/workflows/release-helper.test.mjs .github/workflows/prerelease.test.mjs
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           cache: true
       - run: pnpm install --frozen-lockfile
+      - name: Validate snapshot input
+        if: inputs.snapshot != ''
+        env:
+          SNAPSHOT: ${{ inputs.snapshot }}
+        run: |
+          case "$SNAPSHOT" in
+            canary|stable|rc) ;;
+            *)
+              echo "::error::Unsupported snapshot mode: $SNAPSHOT"
+              exit 1
+              ;;
+          esac
       - name: Apply pending changesets without committing
         if: inputs.snapshot != ''
         env:
@@ -57,8 +72,9 @@ jobs:
             echo '::error::No pending release. Add a changeset before requesting a snapshot.'
             exit 1
           fi
-          if [[ $SNAPSHOT == canary ]]; then
-            npm version "$version-canary.$(date -u +%Y%m%d%H%M%S).g${GITHUB_SHA:0:7}" --no-git-tag-version
+          if [[ $SNAPSHOT == canary || $SNAPSHOT == rc ]]; then
+            prerelease=$(npm view @vercel/slack-bolt versions --json --prefer-online | node "$GITHUB_WORKSPACE/.github/workflows/prerelease.mjs" "$version" "$SNAPSHOT")
+            npm version "$prerelease" --no-git-tag-version
           fi
       - run: pnpm exec turbo run build --filter=@vercel/slack-bolt
       - name: Pack and check the published types

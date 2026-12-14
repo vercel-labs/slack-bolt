@@ -14,7 +14,7 @@
     "url": "git+https://github.com/vercel-labs/slack-bolt.git",
     "directory": "packages/slack-bolt"
   },
-  "homepage": "https://github.com/vercel-labs/slack-bolt/tree/master/packages/slack-bolt#readme",
+  "homepage": "https://github.com/vercel-labs/slack-bolt/tree/main/packages/slack-bolt#readme",
   "bugs": {
     "url": "https://github.com/vercel-labs/slack-bolt/issues"
   },
