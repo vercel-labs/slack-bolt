@@ -19,6 +19,9 @@ catalogs:
       specifier: 7.0.2
       version: 7.0.2
 
+overrides:
+  '@vercel/slack-bolt': workspace:*
+
 importers:
 
   .:
@@ -58,7 +61,7 @@ importers:
         version: 19.3.1(react@19.3.1)
     devDependencies:
       '@types/node':
-        specifier: 'catalog:'
+        specifier: 26.6.12
         version: 26.6.12
       '@types/react':
         specifier: ^19.3.3
@@ -67,13 +70,13 @@ importers:
         specifier: ^19.3.0
         version: 19.3.0(@types/react@19.3.3)
       oxfmt:
-        specifier: 'catalog:'
+        specifier: 0.82.0
         version: 0.82.0
       oxlint:
-        specifier: 'catalog:'
+        specifier: 1.97.0
         version: 1.97.0
       typescript:
-        specifier: 'catalog:'
+        specifier: 7.0.2
         version: 7.0.2
 
   examples/nextjs-oauth:
@@ -98,7 +101,7 @@ importers:
         version: 19.3.1(react@19.3.1)
     devDependencies:
       '@types/node':
-        specifier: 'catalog:'
+        specifier: 26.6.12
         version: 26.6.12
       '@types/react':
         specifier: ^19.3.3
@@ -107,13 +110,13 @@ importers:
         specifier: ^19.3.0
         version: 19.3.0(@types/react@19.3.3)
       oxfmt:
-        specifier: 'catalog:'
+        specifier: 0.82.0
         version: 0.82.0
       oxlint:
-        specifier: 'catalog:'
+        specifier: 1.97.0
         version: 1.97.0
       typescript:
-        specifier: 'catalog:'
+        specifier: 7.0.2
         version: 7.0.2
 
   examples/nextjs-preview:
@@ -141,7 +144,7 @@ importers:
         version: 19.3.1(react@19.3.1)
     devDependencies:
       '@types/node':
-        specifier: 'catalog:'
+        specifier: 26.6.12
         version: 26.6.12
       '@types/react':
         specifier: ^19.3.3
@@ -150,13 +153,13 @@ importers:
         specifier: ^19.3.0
         version: 19.3.0(@types/react@19.3.3)
       oxfmt:
-        specifier: 'catalog:'
+        specifier: 0.82.0
         version: 0.82.0
       oxlint:
-        specifier: 'catalog:'
+        specifier: 1.97.0
         version: 1.97.0
       typescript:
-        specifier: 'catalog:'
+        specifier: 7.0.2
         version: 7.0.2
 
   packages/slack-bolt:

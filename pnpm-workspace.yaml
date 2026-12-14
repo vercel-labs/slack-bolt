@@ -1,6 +1,9 @@
 packages:
   - packages/*
   - examples/*
+# Test the local receiver in this checkout, even before the v2 release.
+overrides:
+  "@vercel/slack-bolt": "workspace:*"
 catalog:
   "@types/node": 26.6.12
   oxfmt: 0.82.0
