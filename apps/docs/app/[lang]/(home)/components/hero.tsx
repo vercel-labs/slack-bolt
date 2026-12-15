@@ -1,5 +1,5 @@
-import type { ReactNode } from "react";
 import { Badge } from "@vercel/geistdocs/components/badge";
+import type { ReactNode } from "react";
 
 interface HeroProps {
   badge?: string;
@@ -9,7 +9,7 @@ interface HeroProps {
 }
 
 export const Hero = ({ badge, title, description, children }: HeroProps) => (
-  <section className="mt-(--fd-nav-height) space-y-6 pt-24 pb-32 text-center sm:pt-32">
+  <section className="mt-(--fd-nav-height) space-y-6 pt-16 text-center lg:pt-24">
     <div className="mx-auto w-full max-w-4xl space-y-5">
       {badge ? (
         <Badge className="rounded-full" contrast="low" variant="gray">
@@ -17,13 +17,13 @@ export const Hero = ({ badge, title, description, children }: HeroProps) => (
           <p>{badge}</p>
         </Badge>
       ) : null}
-      <h1 className="text-balance text-center text-heading-40 sm:text-heading-48 xl:text-heading-64">
+      <h1 className="text-balance text-heading-32 min-[360px]:text-heading-40 sm:text-heading-48 xl:text-heading-64">
         {title}
       </h1>
       <p className="mx-auto max-w-3xl text-balance text-copy-18 text-gray-900 leading-relaxed">
-        <span className="inline-block rounded-sm border border-gray-alpha-400 bg-gray-100 px-2 py-0 font-mono text-base">
+        <code className="font-mono text-[0.9em] text-gray-1000" translate="no">
           VercelReceiver
-        </span>{" "}
+        </code>{" "}
         {description}
       </p>
     </div>

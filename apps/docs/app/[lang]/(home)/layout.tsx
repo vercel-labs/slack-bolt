@@ -8,7 +8,7 @@ const Layout = async ({ children }: LayoutProps<"/[lang]">) => {
 
   return (
     <GeistdocsHomeLayout config={config} tree={source.pageTree[lang]}>
-      <div className="pt-0 pb-32">{children}</div>
+      {children}
     </GeistdocsHomeLayout>
   );
 };

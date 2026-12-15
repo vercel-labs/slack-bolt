@@ -2,9 +2,9 @@ import { Button } from "@vercel/geistdocs/components/button";
 import DynamicLink from "fumadocs-core/dynamic-link";
 
 export const CTA = () => (
-  <section className="flex flex-col gap-4 py-10 md:flex-row md:items-center md:justify-between">
-    <h2 className="text-heading-20 sm:text-heading-24 md:text-heading-32 lg:text-heading-40">
-      Run your first Slack command
+  <section className="mx-auto flex w-full max-w-3xl flex-col items-start gap-5 pb-16 md:flex-row md:items-center md:justify-between lg:max-w-none lg:pb-24">
+    <h2 className="text-balance text-heading-20 min-[360px]:text-heading-24 sm:text-heading-32 xl:text-heading-40">
+      Run Slack&nbsp;Bolt on Vercel
     </h2>
     <Button
       Component={DynamicLink}
@@ -12,7 +12,7 @@ export const CTA = () => (
       href="/docs/quickstart"
       size="large"
     >
-      Run the starter
+      Open quickstart
     </Button>
   </section>
 );
