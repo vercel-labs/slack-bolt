@@ -6,7 +6,9 @@
     "index",
     "quickstart",
     "local-development",
+    "oauth",
     "preview-deployments",
-    "api-reference"
+    "api-reference",
+    "external:[Upgrade from v1](https://github.com/vercel-labs/slack-bolt/blob/main/packages/slack-bolt/MIGRATION.md)"
   ]
 }
