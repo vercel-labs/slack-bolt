@@ -14,20 +14,18 @@ Use `VercelReceiver` with Bolt so a Vercel Function can answer Slack. Create one
 
 ## Create the receiver
 
-It accepts the same options as Slack's [HTTPReceiver](https://docs.slack.dev/tools/bolt-js/reference/classes/HTTPReceiver/).
+It accepts the same options as Slack's [HTTPReceiver](https://docs.slack.dev/tools/bolt-js/reference/classes/HTTPReceiver/). You do not start a server, so skip these:
+
+- **`port`**: Your route receives the request. Do not call `app.start()`.
+- **`endpoints`**: The public path is that route, not a receiver setting.
+- **`customRoutes`**: Other URLs belong in your app.
+- **`dispatchErrorHandler`**: If Bolt cannot route the request, the response is an empty 404.
 
 ```typescript
 import { VercelReceiver } from "@vercel/slack-bolt";
 
 const receiver = new VercelReceiver();
 ```
-
-These options are not accepted:
-
-- **`port`**: Export a handler. Do not call `app.start()`.
-- **`endpoints`**: Choose the public path in your framework.
-- **`customRoutes`**: Add non-Slack routes in your framework.
-- **`dispatchErrorHandler`**: A request Bolt cannot route returns an empty 404.
 
 ## Handle a request
 
@@ -41,11 +39,19 @@ The `fetch`, `POST`, and `GET` handlers are the same function. Each one takes a 
 
 Pass the request before anything else reads its body. Reading the body with `request.json()`, `request.text()`, or `request.body.getReader()` makes the handler throw `TypeError: Pass the unread request body to VercelReceiver.`
 
-## Start on the first request
+## Defer initialization
 
-Set `deferInitialization: true` on `App` so loading the file does not call Slack. The first event starts the app. Later requests wait for that same start. If it fails, the next event tries again.
+Bolt checks your token with Slack as soon as the app is created. That can happen when the file loads, before a request arrives. Set `deferInitialization` to `true` so the check waits for a command, an event, or a button click.
 
-Slack's URL check does not start the app. Run a real command. Startup time counts toward [Slack's reply deadline](https://docs.slack.dev/tools/bolt-js/concepts/acknowledge).
+```typescript
+const app = new App({
+  receiver,
+  token: process.env.SLACK_BOT_TOKEN,
+  deferInitialization: true,
+});
+```
+
+Slack's Request URL test only proves the endpoint answers. The token check runs on the first command, event, or button click, so that start has to finish inside the time Slack gives you to [reply](https://docs.slack.dev/tools/bolt-js/concepts/acknowledge).
 
 ## Finish work after the reply
 
@@ -60,4 +66,4 @@ app.command("/hello", async ({ ack, respond }) => {
 
 If you call `respond()` without `await`, the function can stop before Slack receives the message.
 
-If a custom `processEventErrorHandler` throws, the receiver logs `Slack error handler failed`. When the response has already started, it ends that response. Otherwise Bolt's default error handler runs.
+If the `processEventErrorHandler` you passed throws, the receiver logs `Slack error handler failed` and still finishes the response to Slack.
