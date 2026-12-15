@@ -188,7 +188,3 @@ Pass the original request to the handler. Middleware or route code that calls `r
 | `GET` or other non-`POST` request that Bolt doesn't route | Empty HTTP `404` response |
 
 Bolt returns every other error and timeout response, including signature failures, oversized bodies, and missed `ack()` calls. Those responses depend on your `@slack/bolt` version, so read Slack's [Bolt for JavaScript documentation](https://docs.slack.dev/tools/bolt-js/) for them.
-
-## Upgrade from v1 to v2
-
-In v2, `VercelReceiver` extends Bolt's `HTTPReceiver`, and `receiver.POST` and `receiver.GET` replace v1's handler helpers. Follow the [v2 migration guide](https://github.com/vercel-labs/slack-bolt/blob/main/packages/slack-bolt/MIGRATION.md) for every option, type, route, and response change, including how to keep v1's acknowledgment timeout response.
