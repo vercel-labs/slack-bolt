@@ -8,7 +8,7 @@ prerequisites:
   - /docs
 related:
   - /docs
-  - /docs/production
+  - /docs/preview-deployments
 ---
 
 Slack delivers events, slash commands, and interactions as HTTPS POST requests to a Request URL. A localhost address is not reachable from Slack. Forward the public HTTPS URL to the local listening port.
@@ -34,7 +34,7 @@ Keep the get-hooks command. It tells the CLI to run start as one long-running pr
 SLACK_SIGNING_SECRET=your-signing-secret
 ```
 
-Restart slack run after saving that file. The receiver rejects a request it cannot verify.
+Restart slack run after saving that file. The receiver rejects a request it cannot verify. On Vercel, set `SLACK_SIGNING_SECRET` and `SLACK_BOT_TOKEN` yourself. slack run only sets the bot token locally.
 
 ## Forward the port
 

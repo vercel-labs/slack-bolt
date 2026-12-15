@@ -1,6 +1,6 @@
 export const PreviewRoutingDiagram = () => (
   <figure
-    aria-label="Preview deployment routing flow from incoming Slack request through slackPreviews lookup to User preview, Team default preview, or Production"
+    aria-label="Preview deployment routing flow from incoming Slack request through slackPreviews lookup to a user preview, the workspace default, or Production"
     className="not-prose my-6 rounded-xl border border-gray-alpha-400 bg-background-100 p-4 sm:p-5"
   >
     <div className="grid grid-cols-1 items-center gap-3 md:grid-cols-[minmax(0,1fr)_20px_minmax(0,1.05fr)_26px_minmax(0,1.15fr)] md:gap-0">
@@ -66,7 +66,7 @@ export const PreviewRoutingDiagram = () => (
             2. Lookup
           </span>
           <span className="shrink-0 whitespace-nowrap rounded border border-gray-alpha-400 bg-background-100 px-1.5 py-0.5 font-mono text-[10px] text-gray-900">
-            Global Config
+            JSON store
           </span>
         </div>
         <p className="font-mono text-xs font-medium text-gray-1000">
@@ -156,7 +156,7 @@ export const PreviewRoutingDiagram = () => (
         <div className="flex flex-col justify-center rounded-lg border border-gray-alpha-400 bg-background-200 px-3 py-2.5">
           <div className="flex items-center justify-between gap-1.5">
             <span className="text-xs font-medium text-gray-1000">
-              Team default
+              Workspace default
             </span>
             <span className="shrink-0 whitespace-nowrap rounded border border-gray-alpha-400 bg-background-100 px-1.5 py-0.5 font-mono text-[10px] text-gray-900">
               default

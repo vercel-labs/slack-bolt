@@ -7,7 +7,6 @@ summary: Constructor, request handlers, first-request startup, and work that con
 related:
   - /docs/local-development
   - /docs/preview-deployments
-  - /docs/production
 ---
 
 Use `VercelReceiver` with Bolt so a Vercel Function can answer Slack. Create one receiver, then pass each request from Slack to it.
@@ -32,7 +31,7 @@ const receiver = new VercelReceiver();
 The `fetch`, `POST`, and `GET` handlers are the same function. Each one takes a Web `Request` and returns a Web `Response`. The HTTP method selects the route.
 
 - **`POST`**: Events, commands, and interactions. The public URL can be any path.
-- **`GET`**: [OAuth install and redirect routes](/docs/production#wire-oauth-routes-for-multi-workspace-apps). The path has to match your installer options, or the receiver returns 404.
+- **`GET`**: OAuth install and redirect routes. The path has to match your installer options, or the receiver returns 404. [Slack's OAuth guide](https://docs.slack.dev/tools/bolt-js/concepts/authenticating-oauth/) covers the install flow.
 - **`fetch`**: Call it with the request Slack sent.
 
 <FrameworkExamples className="not-prose my-6" />
