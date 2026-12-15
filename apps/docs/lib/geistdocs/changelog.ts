@@ -16,6 +16,7 @@ type GitHubRelease = {
   body: string | null;
   draft: boolean;
   id: number;
+  prerelease: boolean;
   published_at: string | null;
   tag_name: string;
 };
@@ -60,7 +61,7 @@ const fetchReleases = async (): Promise<ChangelogEntry[]> => {
     }
 
     for (const release of releases) {
-      if (release.draft) continue;
+      if (release.draft || release.prerelease) continue;
 
       const version = release.tag_name.startsWith(tagPrefix)
         ? release.tag_name.slice(tagPrefix.length)
@@ -98,7 +99,13 @@ const readEntries = async (lang: string): Promise<ChangelogEntry[]> => {
 };
 
 const source: ChangelogSource = {
-  getEntries: ({ lang }) => readEntries(lang),
+  getEntries: async ({ lang }) => {
+    const entries = await readEntries(lang);
+    // GitHub tags can be unflagged, and CHANGELOG.md has no prerelease flag.
+    return entries.filter(({ version }) =>
+      /^v?\d+\.\d+\.\d+$/.test(version ?? ""),
+    );
+  },
 };
 
 export const changelogOptions = {

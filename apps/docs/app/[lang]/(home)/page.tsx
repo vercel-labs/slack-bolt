@@ -56,7 +56,7 @@ export const generateMetadata = async ({
   };
 };
 
-const COMMAND_INSTALL = "pnpm add @slack/bolt @vercel/slack-bolt";
+const COMMAND_INSTALL = "pnpm add @slack/bolt @vercel/slack-bolt@2.0.0";
 const STARTER_PARTS = [
   "slack create my-slack-app",
   "-t vercel-labs/slack-bolt",

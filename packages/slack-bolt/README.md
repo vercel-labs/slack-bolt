@@ -14,7 +14,7 @@ If you’re upgrading from v1, follow the [v2 migration guide](https://github.co
 Install both packages:
 
 ```bash
-pnpm add @slack/bolt @vercel/slack-bolt
+pnpm add @slack/bolt @vercel/slack-bolt@2.0.0
 ```
 
 ## API reference
