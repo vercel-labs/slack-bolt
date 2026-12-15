@@ -20,6 +20,7 @@ The steps below use the [`examples/nextjs-preview-deployments`](https://github.c
 Preview routing runs on top of a working Production OAuth app. Before you start, set up the following:
 
 - **Production deployment:** A Production deployment of `examples/nextjs-preview-deployments`, or your own app with the same `src/proxy.ts`, `src/routing.ts`, and OAuth routes, installed in Slack from its stable Production domain. Follow [Production](/docs/production) to deploy it.
+- **Slack app request URLs:** Point the slash command URL, the Events API request URL, and the interactivity request URL at your Production `/api/slack/events` endpoint, as the starter's [`manifest.json`](https://github.com/vercel-labs/slack-bolt/blob/main/examples/nextjs-preview-deployments/manifest.json) does. Keep interactivity turned on with `settings.interactivity.request_url` set to that Production URL, because the **Check again** button in the `/bolt-preview` reply sends a `block_actions` request there.
 - **Global Config store:** A Vercel Global Config store that only trusted operators can write to.
 - **System environment variables:** Keep [system environment variables](https://vercel.com/docs/environment-variables/system-environment-variables) enabled on the Vercel project so every deployment sets `VERCEL_ENV`, `VERCEL_URL`, and `VERCEL_PROJECT_NAME`.
 - **Shared installation storage:** Use the same Slack app credentials, the same Upstash Redis database, and the same `TOKEN_ENCRYPTION_SECRET` in Production and Preview, so a Preview Deployment can read the installation that Production saved during OAuth.
@@ -31,41 +32,24 @@ Preview routing runs on top of a working Production OAuth app. Before you start,
 
 ## What routes to a Preview and what stays on Production
 
-The Production proxy routes only signed form posts to `POST /api/slack/events` that carry a slash command or a `block_actions` payload. Every other Slack request stays on Production, where `VercelReceiver` handles it directly.
+The Production proxy in `src/proxy.ts` routes only 2 kinds of Slack request, both sent as signed `application/x-www-form-urlencoded` posts to `POST /api/slack/events`:
 
-| Slack request | How `src/proxy.ts` identifies it | Destination |
-| --- | --- | --- |
-| Slash command | Signed `application/x-www-form-urlencoded` `POST /api/slack/events` with a `command` field | Routed by the form's `team_id` and `user_id` |
-| Block Kit interaction | Signed form post whose `payload` JSON has `"type": "block_actions"` | Routed by the clicking user's `team.id` and `user.id` |
-| Other interactive payloads | Signed form post whose `payload` has any other `type`, such as `view_submission` | Production |
-| Events API deliveries, including `url_verification` and `app_uninstalled` | JSON body, so `content-type` isn't `application/x-www-form-urlencoded` | Production |
-| Slack SSL check | No `x-slack-signature` header | Production |
-| OAuth install and redirect | `GET /api/slack/install` and `GET /api/slack/oauth-redirect` | Production only |
+- **Slash commands:** Routed by the form's `team_id` and `user_id`.
+- **Block Kit button clicks:** A `payload` with `"type": "block_actions"`, routed by the clicking user's `team.id` and `user.id`.
 
-A button click routes by the person who clicked it, not by the channel or the person who triggered the original message. Two people in the same channel can click the same button and reach different deployments.
+Every other request stays on Production, where `VercelReceiver` handles it directly. That includes other interactive payloads such as `view_submission`, Events API deliveries such as `app_uninstalled`, and Slack's unsigned SSL check. A button click routes by the person who clicked it, so 2 people in the same channel can click the same button and reach different deployments.
 
-### OAuth stays on Production
+When a request is eligible, the proxy routes it in 3 steps:
 
-Slack redirects an OAuth install back to the host that started it, so installs only work on Production. On a Preview Deployment, `GET /api/slack/install` and `GET /api/slack/oauth-redirect` return `404` with the body `Install the app from Production.`, and the homepage hides the **Add to Slack** button.
+1. Production verifies the Slack signature against `SLACK_SIGNING_SECRET` before it reads Global Config. An invalid signature returns `401`.
+2. Production looks up the route in `slackPreviews` and rewrites the original raw body to `https://<preview_hostname>/api/slack/events`, forwarding only the Slack signature headers and, when `SLACK_TRUSTED_SOURCES` is `1`, a Trusted Sources OIDC token.
+3. The Preview Deployment's `VercelReceiver` verifies the signature of the same raw body again before any listener runs.
 
-### Production and the Preview both verify Slack signatures
+The proxy runs this logic only when `VERCEL_ENV` is `production`, so a Preview Deployment never rewrites a request a second time. For the exact eligibility checks and forwarded headers, read [`src/proxy.ts`](https://github.com/vercel-labs/slack-bolt/blob/main/examples/nextjs-preview-deployments/src/proxy.ts) and [`src/routing.ts`](https://github.com/vercel-labs/slack-bolt/blob/main/examples/nextjs-preview-deployments/src/routing.ts) in the starter.
 
-Production verifies every routable request before it reads Global Config, and the Preview Deployment verifies the same bytes again:
+### OAuth installs run only on Production
 
-1. `src/proxy.ts` checks `x-slack-signature` and `x-slack-request-timestamp` against `SLACK_SIGNING_SECRET` with Bolt's `isValidSlackRequest`. An invalid signature returns `401` and never reaches Global Config.
-2. The proxy rewrites the request to `https://<preview_hostname>/api/slack/events` with the original raw body. The rewrite forwards only these 5 Slack headers:
-   - `content-type`
-   - `x-slack-signature`
-   - `x-slack-request-timestamp`
-   - `x-slack-retry-num`
-   - `x-slack-retry-reason`
-3. The Preview Deployment's `VercelReceiver` verifies the signature of the raw body again before any listener runs.
-
-The rewrite doesn't forward query strings or any other request headers. When `SLACK_TRUSTED_SOURCES` is `1`, the proxy adds one more header, `x-vercel-trusted-oidc-idp-token`, so the request passes Deployment Protection on the Preview.
-
-### Only Production rewrites requests
-
-The proxy runs its routing logic only when `VERCEL_ENV` is `production`. Preview Deployments and local development handle every request directly, so a request is never rewritten twice and a Preview can't forward to another Preview.
+The starter blocks OAuth on Preview Deployments in code. The `GET` handler in `src/bolt/app.ts`, which serves `/api/slack/install` and `/api/slack/oauth-redirect`, returns `404` with the body `Install the app from Production.` when `VERCEL_ENV` is `preview`, and passes every other request to `receiver.GET`. The homepage also hides the **Add to Slack** button on Previews. Start every install from the Production domain, which is the redirect URL listed in the Slack app's `oauth_config.redirect_urls`.
 
 ## Route a user or workspace to a Preview Deployment
 
