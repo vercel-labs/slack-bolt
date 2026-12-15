@@ -29,7 +29,7 @@ Start with a [working Slack route](/docs#handle-a-slash-command) on Production. 
 Use the same Slack app and signing secret in Production and Preview:
 
 - **Single workspace**: Set the same bot token in both environments.
-- **Multiple workspaces**: Share the [OAuth installation store](/docs/api-reference#oauth-options) and its encryption keys. Keep install and callback URLs on Production.
+- **Multiple workspaces**: Share the [OAuth installation store](/docs/oauth#store-installations) and its encryption keys. Keep install and callback URLs on Production.
 
 ### 2. Create a Global Config store
 
@@ -134,7 +134,16 @@ To send everyone back to Production, set `slackPreviews` to `{}`. Don’t delete
 
 ## Routing rules and errors
 
-The proxy uses the workspace where you installed the app and the user ID in the request. For a button click, it uses the ID of the person who clicked. You still need to configure each event subscription, scope, and listener.
+The proxy reads the workspace and user from each verified request. A request without a user follows the workspace default. The proxy never substitutes another user, such as the person who installed the app.
+
+| Request | Workspace | User |
+| --- | --- | --- |
+| Slash command | `team_id` | `user_id` |
+| Interaction, such as a button click, shortcut, or select menu | `team.id` | `user.id`, the person who acted |
+| Modal submission or close | `view.app_installed_team_id`, or `team.id` if it’s missing | `user.id` |
+| Events API callback | `authorizations[0].team_id`, or `team_id` if it’s missing | The first of `event.user`, `event.user.id`, `event.user_id`, `event.message.edited.user`, `event.message.user`, `event.previous_message.user`, and `event.assistant_thread.user_id` |
+
+Routing doesn’t add event subscriptions, scopes, or listeners. Configure each one in your Slack app and in the preview’s code. If you use an external select menu, set its **Options Load URL** to the same Production route.
 
 The example supports workspace installations only. OAuth, URL verification, Slack’s SSL check, and the `app_uninstalled` and `tokens_revoked` events stay on Production.
 

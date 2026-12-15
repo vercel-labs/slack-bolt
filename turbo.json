@@ -180,7 +180,7 @@
       "tags": ["ci"]
     },
     "docs#build": {
-      "dependsOn": ["^build"],
+      "dependsOn": ["^build", "typecheck"],
       "outputs": [".next/**", "!.next/cache/**", "!.next/dev/**"],
       "env": [
         "GITHUB_TOKEN",
@@ -202,6 +202,7 @@
       "inputs": [
         "$TURBO_DEFAULT$",
         "!*.md",
+        "$TURBO_ROOT$/examples/nextjs-oauth/src/bolt/app.ts",
         "$TURBO_ROOT$/examples/nextjs/manifest.json",
         "$TURBO_ROOT$/examples/nextjs/.slack/hooks.json",
         "$TURBO_ROOT$/examples/nextjs-preview-deployments/src/routing.ts",

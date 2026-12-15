@@ -1,0 +1,126 @@
+---
+title: OAuth
+description: Let other workspaces install your Slack app and store a bot token for each one.
+type: guide
+summary: Configure Bolt’s OAuth installer on VercelReceiver, route the install and callback requests, and store each workspace’s installation.
+related:
+  - /docs
+  - /docs/api-reference
+  - /docs/preview-deployments
+---
+
+A bot token works in one workspace. To let other workspaces install your app, configure Bolt’s [OAuth installer](https://docs.slack.dev/tools/bolt-js/concepts/authenticating-oauth/) on the receiver. Bolt runs the install flow, then finds the right token for each request.
+
+The [OAuth example](https://github.com/vercel-labs/slack-bolt/tree/main/examples/nextjs-oauth) is a complete Next.js app that stores encrypted installations in Redis.
+
+## 1. Configure the receiver
+
+Pass the OAuth options to the receiver, not the Bolt app. Remove `token` from the app so Bolt authorizes each request from your [installation store](#store-installations).
+
+```typescript title="src/bolt/app.ts"
+import { App } from "@slack/bolt";
+import { VercelReceiver } from "@vercel/slack-bolt";
+import { installationStore } from "./installation-store";
+
+const receiver = new VercelReceiver({
+  clientId: process.env.SLACK_CLIENT_ID,
+  clientSecret: process.env.SLACK_CLIENT_SECRET,
+  stateSecret: process.env.SLACK_STATE_SECRET,
+  scopes: ["commands"],
+  installationStore,
+  installerOptions: {
+    installPath: "/api/slack/install",
+    redirectUriPath: "/api/slack/oauth-redirect",
+  },
+});
+
+const app = new App({ receiver, deferInitialization: true });
+
+app.command("/hello", async ({ ack, respond }) => {
+  await ack("Working on it…");
+  await respond("Hello from Vercel Functions.");
+});
+
+export const { GET, POST } = receiver;
+```
+
+Set these server-side environment variables. Only the signing secret loads automatically.
+
+| Variable | Value |
+| --- | --- |
+| `SLACK_SIGNING_SECRET` | **Basic Information** → **App Credentials** → **Signing Secret** |
+| `SLACK_CLIENT_ID` | **Basic Information** → **App Credentials** → **Client ID** |
+| `SLACK_CLIENT_SECRET` | **Basic Information** → **App Credentials** → **Client Secret** |
+| `SLACK_STATE_SECRET` | A random value, such as the output of `openssl rand -hex 32`. Use the same value in every deployment. |
+
+## 2. Route the requests
+
+Bolt matches OAuth requests by path. Serve all three routes from the same receiver, at exactly the paths in `installerOptions`.
+
+| Request | Handler | Purpose |
+| --- | --- | --- |
+| GET `/api/slack/install` | `receiver.GET` | Starts installation. |
+| GET `/api/slack/oauth-redirect` | `receiver.GET` | Handles Slack’s callback and saves the installation. |
+| POST `/api/slack/events` | `receiver.POST` | Receives events, commands, and interactions. |
+
+In Next.js, each route file re-exports a handler:
+
+```typescript title="src/app/api/slack/install/route.ts"
+export { GET } from "@/bolt/app";
+```
+
+```typescript title="src/app/api/slack/oauth-redirect/route.ts"
+export { GET } from "@/bolt/app";
+```
+
+```typescript title="src/app/api/slack/events/route.ts"
+export { POST } from "@/bolt/app";
+```
+
+In other frameworks, pass both GET requests to `receiver.fetch(request)` and keep the query string.
+
+## 3. Store installations
+
+Function instances don’t share memory, so save installations in a database. Your `installationStore` implements three methods:
+
+| Method | When it runs |
+| --- | --- |
+| `storeInstallation` | After a workspace installs the app, and again when Bolt refreshes a rotated token. |
+| `fetchInstallation` | Before each event, command, or interaction, to find the workspace’s bot token. |
+| `deleteInstallation` | When your code calls it. |
+
+An installation contains bot tokens. Encrypt it before you save it, as the example’s [installation store](https://github.com/vercel-labs/slack-bolt/blob/main/examples/nextjs-oauth/src/lib/installation-store.ts) does.
+
+To delete a workspace’s installation when someone removes the app, subscribe to the `app_uninstalled` bot event and add a listener:
+
+```typescript
+app.event("app_uninstalled", async ({ context }) => {
+  const { teamId, enterpriseId, isEnterpriseInstall } = context;
+  await installationStore.deleteInstallation({
+    teamId,
+    enterpriseId,
+    isEnterpriseInstall,
+  });
+});
+```
+
+## 4. Configure Slack
+
+1. Under **OAuth & Permissions**, add your callback URL to **Redirect URLs**, for example `https://example.com/api/slack/oauth-redirect`.
+2. Add the same **Bot Token Scopes** you pass in `scopes`.
+3. Point your [Request URLs](/docs/local-development#set-the-request-urls) at the events route.
+4. To install in workspaces other than your own, complete the steps under **Manage Distribution** and activate public distribution.
+
+## 5. Install the app
+
+Open the install URL in a browser, for example `https://example.com/api/slack/install`. Click **Add to Slack** and approve access. Then run `/hello` in that workspace.
+
+Start on the same HTTPS host as your redirect URL. Bolt sets a state cookie when installation starts and checks it on the callback, so an install started on `localhost` or another deployment fails.
+
+<Details>
+  <Summary>404 on the install or callback URL</Summary>
+
+  Bolt creates the installer only when the client ID, client secret, and state secret are all set. Check those values, then compare the request path with `installerOptions`, including any trailing slash.
+
+  If you set `redirectUri`, also set `installerOptions.redirectUriPath` to that URL’s path.
+</Details>

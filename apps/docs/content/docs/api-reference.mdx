@@ -6,10 +6,11 @@ type: reference
 summary: How @vercel/slack-bolt v2 adapts Web requests to Bolt’s HTTPReceiver and tracks listener work after acknowledgment.
 related:
   - /docs
+  - /docs/oauth
   - /docs/local-development
 ---
 
-VercelReceiver adapts Slack Bolt’s HTTP receiver to Vercel Functions. Version 2 requires Node.js 22.19.0 or later and Bolt `^4.7.3` or `^5.0.0`.
+VercelReceiver adapts Slack Bolt’s HTTP receiver to Vercel Functions. Version 2 requires Node.js 22.19.0 or later and Bolt `^4.7.3` or `^5.0.0`. If you’re upgrading from v1, follow the [v2 migration guide](https://github.com/vercel-labs/slack-bolt/blob/main/packages/slack-bolt/MIGRATION.md).
 
 ## Constructor
 
@@ -79,7 +80,7 @@ If the event error handler throws, the receiver logs “Slack error handler fail
 
 ## OAuth options
 
-For [multi-workspace apps](https://github.com/vercel-labs/slack-bolt/tree/main/examples/nextjs-oauth), configure Bolt’s [OAuth installer](https://docs.slack.dev/tools/bolt-js/concepts/authenticating-oauth/) on the receiver. Pass OAuth credentials explicitly. Only the signing secret loads automatically.
+For multi-workspace apps, configure Bolt’s [OAuth installer](https://docs.slack.dev/tools/bolt-js/concepts/authenticating-oauth/) on the receiver. The [OAuth guide](/docs/oauth) shows the routes and storage. Pass OAuth credentials explicitly. Only the signing secret loads automatically.
 
 | Option | Behavior |
 | --- | --- |

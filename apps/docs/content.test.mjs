@@ -6,7 +6,9 @@ import { previewUrl } from "../../examples/nextjs-preview-deployments/src/routin
 import { frameworkSnippets } from "./lib/framework-snippets.ts";
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
-const { pages } = JSON.parse(read("./content/docs/meta.json"));
+const meta = JSON.parse(read("./content/docs/meta.json"));
+// Sidebar links, such as the migration guide, have no page of their own.
+const pages = meta.pages.filter((page) => !page.includes("]("));
 const docs = new Map(
   pages.map((slug) => [
     slug === "index" ? "/docs" : `/docs/${slug}`,
@@ -60,6 +62,19 @@ test("local development hooks match the starter", () => {
   const starter = JSON.parse(read("../../examples/nextjs/.slack/hooks.json"));
   const [example] = jsonExamples("/docs/local-development");
   assert.deepEqual(example.hooks, starter.hooks);
+});
+
+test("the OAuth guide matches the example's routes", () => {
+  const guide = docs.get("/docs/oauth");
+  const example = read("../../examples/nextjs-oauth/src/bolt/app.ts");
+  const paths = guide.match(/^ +(?:installPath|redirectUriPath): ".+",$/gm);
+  assert.equal(paths.length, 2);
+  for (const path of paths) assert.ok(example.includes(path.trim()), path);
+  for (const [, code] of guide.matchAll(
+    /^```typescript[^\n]*\n([\s\S]*?)^```/gm,
+  )) {
+    stripTypeScriptTypes(code);
+  }
 });
 
 test("the preview example accepts the documented Global Config values", () => {
