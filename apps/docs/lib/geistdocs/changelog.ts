@@ -115,5 +115,6 @@ export const changelogOptions = {
   markdownPath: "/changelog.md",
   pageSize: 10,
   title: "Changelog",
-  description: "The latest releases, improvements, and fixes.",
+  description:
+    "Review new features, fixes, and breaking changes in @vercel/slack-bolt.",
 };
