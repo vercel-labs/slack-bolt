@@ -1,13 +1,12 @@
 {
   "title": "Slack Bolt on Vercel",
-  "description": "Develop, preview, and deploy Slack Bolt apps on Vercel.",
+  "description": "Run Slack Bolt apps on Vercel Functions with local Slack CLI support, preview deployments, and production hosting.",
   "root": true,
   "pages": [
     "index",
-    "getting-started",
-    "oauth",
-    "deployment",
+    "receiver",
+    "local-development",
     "preview-deployments",
-    "troubleshooting"
+    "production"
   ]
 }

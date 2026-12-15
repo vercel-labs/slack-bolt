@@ -1,31 +1,108 @@
 ---
 title: Slack Bolt on Vercel
 navTitle: Overview
-description: Build a Slack app locally, test pull requests in Slack, and deploy to Vercel Functions.
+description: Run Slack Bolt apps on Vercel Functions with waitUntil lifecycle tracking, Slack CLI support, preview deployments, and production hosting.
 type: overview
-summary: Choose a standalone Next.js example or add VercelReceiver to an existing Bolt app.
+summary: Overview of @vercel/slack-bolt, what Vercel owns versus what Slack owns, installation, minimal Next.js setup, and starter examples.
 related:
-  - /docs/getting-started
-  - /docs/deployment
+  - /docs/receiver
+  - /docs/local-development
   - /docs/preview-deployments
+  - /docs/production
 ---
 
-`@vercel/slack-bolt` runs [Bolt for JavaScript](https://docs.slack.dev/tools/bolt-js/) on Vercel Functions. Keep your Bolt listeners and expose them through a Next.js route. The same HTTP receiver handles local, Preview, and Production requests.
+`@vercel/slack-bolt` runs [Slack Bolt for JavaScript](https://docs.slack.dev/tools/bolt-js/) apps on [Vercel Functions](https://vercel.com/docs/functions) without starting an HTTP server. Its `VercelReceiver` class extends Bolt's `HTTPReceiver`, converts Web `Request` objects for Bolt, and registers every event listener with Vercel's [`waitUntil`](https://vercel.com/docs/functions/functions-api-reference/vercel-functions-package#waituntil) so work finishes after `ack()`.
 
-## Choose an example
+## What Vercel owns in this stack
 
-Each example is a standalone app. Choose the one that matches how you’ll install and test it:
+These docs cover the four layers Vercel owns. Slack owns Bolt itself, so listener APIs, Block Kit, OAuth token scopes, and Slack manifest syntax link directly to Slack's documentation.
 
-| Example | Use it when | Try it in Slack |
+| Area | Owner | Where to read |
 | --- | --- | --- |
-| [Single workspace](https://github.com/vercel-labs/slack-bolt/tree/main/examples/nextjs) | One workspace uses your bot | `/bolt` |
-| [OAuth](https://github.com/vercel-labs/slack-bolt/tree/main/examples/nextjs-oauth) | Each workspace installs your app | `/bolt-oauth` |
-| [OAuth with previews](https://github.com/vercel-labs/slack-bolt/tree/main/examples/nextjs-preview-deployments) | You want to test a pull request in Slack without switching everyone to the new code | `/bolt-preview` |
+| `VercelReceiver` lifecycle, `waitUntil`, and route handlers | Vercel | [Receiver Reference](/docs/receiver) |
+| Local development with the Slack CLI and ngrok | Vercel | [Local Development](/docs/local-development) |
+| Routing Slack commands to Vercel Preview Deployments | Vercel | [Preview Deployments](/docs/preview-deployments) |
+| Deploying single-workspace and OAuth apps to Production | Vercel | [Production](/docs/production) |
+| Bolt listeners, middleware, Block Kit, and Slack APIs | Slack | [Slack Bolt for JavaScript docs](https://docs.slack.dev/tools/bolt-js/) |
 
-[Run an example locally](/docs/getting-started), then [deploy it to Production](/docs/deployment). With the third example, you can [test a pull request](/docs/preview-deployments) on an existing Slack message.
+## Install @vercel/slack-bolt
 
-## Already using Bolt?
+`@vercel/slack-bolt` requires Node.js 22.19.0 or later and `@slack/bolt` `^4.7.3` or `^5.0.0`.
 
-`VercelReceiver` extends Bolt’s `HTTPReceiver`. Pass the unread request to the receiver. Bolt verifies the signature and handles acknowledgments. After `ack()`, the receiver uses [`waitUntil`](https://vercel.com/docs/functions/functions-api-reference/vercel-functions-package#waituntil) to keep the listener running within the function’s duration limit.
+Install `@slack/bolt` and the v2 release candidate of `@vercel/slack-bolt`:
 
-The examples use the v2 release candidate. See the [receiver API](https://github.com/vercel-labs/slack-bolt/tree/main/packages/slack-bolt#api-reference) or [migrate from v1](https://github.com/vercel-labs/slack-bolt/blob/main/packages/slack-bolt/MIGRATION.md).
+```bash
+pnpm add --save-exact @slack/bolt @vercel/slack-bolt@2.0.0-rc.1
+```
+
+Expected output confirms both packages in `package.json`:
+
+```text
+dependencies:
++ @slack/bolt 5.2.0
++ @vercel/slack-bolt 2.0.0-rc.1
+```
+
+<Callout type="info">
+  `@vercel/slack-bolt` v2 is a prerelease. If you are upgrading from v1.7.9, follow the [v2 migration guide](https://github.com/vercel-labs/slack-bolt/blob/main/packages/slack-bolt/MIGRATION.md).
+</Callout>
+
+## Handle Slack events in a Next.js route
+
+Create a `VercelReceiver`, pass it to Bolt's `App` with `deferInitialization: true`, and export `POST` from your Next.js App Router route handler. `VercelReceiver` reads `process.env.SLACK_SIGNING_SECRET` by default and verifies every incoming Slack signature before running listeners.
+
+```typescript title="src/app/api/slack/events/route.ts"
+import { App } from "@slack/bolt";
+import { VercelReceiver } from "@vercel/slack-bolt";
+
+const receiver = new VercelReceiver();
+const app = new App({
+  receiver,
+  token: process.env.SLACK_BOT_TOKEN,
+  deferInitialization: true,
+});
+
+app.command("/hello", async ({ ack, respond }) => {
+  await ack("Working on it...");
+  await respond("Hello from Vercel Functions.");
+});
+
+export const { POST } = receiver;
+```
+
+When Slack sends `/hello` to `POST /api/slack/events`, `ack()` returns HTTP `200` within Slack's 3-second window, and `waitUntil` keeps the Vercel Function alive until `respond()` completes.
+
+## Choose a starter example
+
+Each starter is a standalone Next.js App Router project configured for the [Slack CLI](https://docs.slack.dev/tools/slack-cli/) and Vercel deployment.
+
+| Starter | Use case | Slash command | Source |
+| --- | --- | --- | --- |
+| Single workspace | One workspace using `SLACK_BOT_TOKEN` and `SLACK_SIGNING_SECRET` | `/bolt` | [examples/nextjs](https://github.com/vercel-labs/slack-bolt/tree/main/examples/nextjs) |
+| Multi-workspace OAuth | Multiple workspaces with encrypted Redis installation storage | `/bolt-oauth` | [examples/nextjs-oauth](https://github.com/vercel-labs/slack-bolt/tree/main/examples/nextjs-oauth) |
+| Preview deployments | OAuth plus Production-to-Preview routing with Vercel Global Config | `/bolt-preview` | [examples/nextjs-preview-deployments](https://github.com/vercel-labs/slack-bolt/tree/main/examples/nextjs-preview-deployments) |
+
+## Next steps
+
+<Cards>
+  <Card
+    title="Receiver Reference"
+    description="Inspect VercelReceiverOptions, fetch/POST/GET handlers, waitUntil behavior, and OAuth route wiring."
+    href="/docs/receiver"
+  />
+  <Card
+    title="Local Development"
+    description="Run a Next.js Slack Bolt app locally with the Slack CLI, .slack/hooks.json, and ngrok."
+    href="/docs/local-development"
+  />
+  <Card
+    title="Preview Deployments"
+    description="Route Slack slash commands and block actions from Production to Vercel Preview Deployments."
+    href="/docs/preview-deployments"
+  />
+  <Card
+    title="Production"
+    description="Deploy single-workspace and OAuth apps on Vercel with Deployment Protection and function limits."
+    href="/docs/production"
+  />
+</Cards>

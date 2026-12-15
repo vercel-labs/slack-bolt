@@ -1,0 +1,26 @@
+---
+title: Deploy a Slack Bolt app to Production on Vercel
+navTitle: Production
+description: Deploy single-workspace and multi-workspace OAuth Slack Bolt apps to Vercel Production with Deployment Protection, environment variables, and function duration limits.
+type: guide
+summary: How to deploy @vercel/slack-bolt apps to Vercel Production, configure OAuth routes and Redis storage, bypass Deployment Protection for Slack, and verify delivery.
+prerequisites:
+  - /docs/receiver
+related:
+  - /docs/receiver
+  - /docs/preview-deployments
+---
+
+You can deploy a single-workspace or multi-workspace OAuth Slack Bolt app to Vercel Production using a dedicated Production Slack app pointing at your stable domain.
+
+## Configure environment variables and OAuth routes
+
+Steps for single-workspace (`SLACK_SIGNING_SECRET`, `SLACK_BOT_TOKEN`) and multi-workspace OAuth (`receiver.GET` on `/api/slack/install` and `/api/slack/oauth-redirect`, encrypted Upstash Redis store) are documented in the Production PR.
+
+## Allow Slack requests past Deployment Protection
+
+Steps for keeping Production Slack routes reachable without Vercel login and using Protection Bypass for Automation when needed are documented in the Production PR.
+
+## Verify production delivery and function limits
+
+Steps for verifying `/bolt` or `/bolt-oauth`, checking `waitUntil` duration limits, and resolving Vercel-side `302`, `401`, and `404` delivery errors are documented in the Production PR.

@@ -1,0 +1,24 @@
+---
+title: VercelReceiver reference
+navTitle: Receiver
+description: API reference for VercelReceiver and VercelReceiverOptions, covering request mapping, waitUntil lifecycle tracking, deferred initialization, and OAuth routes.
+type: reference
+summary: Complete API reference for VercelReceiver, VercelReceiverOptions, request handlers, waitUntil tracking, and omitted HTTPReceiverOptions.
+related:
+  - /docs/local-development
+  - /docs/production
+---
+
+`VercelReceiver` extends `@slack/bolt`'s `HTTPReceiver` so a Bolt `App` handles Web `Request` objects inside Vercel Functions without starting an HTTP server.
+
+## How VercelReceiver maps requests
+
+Detailed request mapping, unread-body validation, `POST` path rewriting to `/slack/events`, `GET` OAuth routing, `waitUntil` tracking, and `deferInitialization` sharing are documented in the Receiver Reference PR.
+
+## VercelReceiverOptions reference
+
+Full parameter tables for `VercelReceiverOptions`, inherited `HTTPReceiverOptions`, omitted options (`port`, `endpoints`, `customRoutes`, `dispatchErrorHandler`), and OAuth options are documented in the Receiver Reference PR.
+
+## Request handlers
+
+Usage for `receiver.POST`, `receiver.GET`, and `receiver.fetch` in Next.js App Router routes and standalone Vercel Functions is documented in the Receiver Reference PR.

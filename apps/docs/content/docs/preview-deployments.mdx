@@ -1,52 +1,26 @@
 ---
-title: Test a pull request in Slack
-navTitle: Preview deployments
-description: Route your Slack commands and button clicks to a Vercel Preview without changing the Slack manifest.
+title: Route Slack commands to Preview Deployments
+navTitle: Preview Deployments
+description: Test pull requests in Slack by routing signed slash commands and block actions from Production to Vercel Preview Deployments with Global Config and Trusted Sources.
 type: guide
-summary: Route one user to a pull request, verify the result in an existing message, and return to Production.
+summary: How Production Next.js Proxy, Vercel Global Config, and Deployment Protection Trusted Sources route Slack commands to Preview Deployments.
 prerequisites:
-  - /docs/deployment
+  - /docs/production
 related:
-  - /docs/oauth
+  - /docs/production
+  - /docs/receiver
 ---
 
-[Deploy the preview example to Production](/docs/deployment) first. Slack always calls the stable Production domain. Next.js Proxy routes signed slash commands and button clicks. OAuth and Events API requests stay on Production.
+You can test pull request changes in Slack without creating a Slack app per branch by routing selected users or workspaces from Production to a Vercel Preview Deployment.
 
-## Configure the test project once
+## How Production routes requests to previews
 
-Use the same hosted Slack app, Redis database, and `TOKEN_ENCRYPTION_SECRET` in Production and Preview. **Only deploy trusted code**: previews can read and update test installations.
+Details on `src/proxy.ts`, `src/routing.ts`, signed form-post routing, and why Events API and OAuth requests stay on Production are documented in the Preview Deployments PR.
 
-Keep Vercel’s system environment variables enabled. Start with `{"slackPreviews": {}}` in Global Config. Only Production needs the read-only `GLOBAL_CONFIG` connection.
+## Configure Global Config and Trusted Sources
 
-### Authorize Production to call protected previews
+Steps for creating the `slackPreviews` Global Config store, enabling Deployment Protection Trusted Sources with OIDC Federation (`SLACK_TRUSTED_SOURCES=1`), and verifying preview hostnames are documented in the Preview Deployments PR.
 
-[Trusted Sources](https://vercel.com/docs/deployment-protection/methods-to-bypass-deployment-protection/trusted-sources) handles the second request, from Production to Preview. Slack still needs [access to Production](/docs/deployment#receive-webhooks-on-protected-production).
+## Verify preview routing in Slack
 
-1. In **Settings → Security**, confirm **Secure Backend Access with OIDC Federation** is on.
-2. Open **Settings → Deployment Protection → Trusted Sources → Vercel Projects**. Choose **Customize** or **Edit** on **this project**.
-3. Keep existing self-access rules. Add **From: Production** and **To: Preview**, then save. Custom rules replace the defaults.
-4. Set `SLACK_TRUSTED_SOURCES=1` in **Production only**. Redeploy Production before testing a route.
-
-The proxy sends a short-lived Vercel identity token to Preview. It doesn’t forward the incoming URL’s query string. Bolt verifies Slack’s signature again on Preview.
-
-## Test a feature branch
-
-1. Run `/bolt-preview` in Slack. Keep the message with your workspace and user IDs.
-2. Open a pull request. In Vercel, confirm the deployment belongs to your project, targets Preview, and is Ready. Copy the unique deployment hostname, not the branch alias.
-3. Add your IDs and hostname to the `slackPreviews` **item value** in Global Config. Preserve other routes. For an empty item, start with this example:
-
-```json
-{
-  "T123": {
-    "users": { "U123": "my-bot-a1b2c3d4e-my-team.vercel.app" }
-  }
-}
-```
-
-Click **Check again** on the original Slack message. Confirm the new hostname and **Last checked** time. Each click resolves the current route for the person clicking. You don’t need to reinstall the app or change Slack’s URLs.
-
-## Return to Production
-
-Merge the pull request and wait for the Production deployment. **Merging doesn’t clear your route.** Remove your user entry to follow the workspace default. If `default` points to another preview, set your entry to `"production"` instead.
-
-Click **Check again** on the same message. Confirm it shows `production` and the merged feature.
+Steps for testing `/bolt-preview` and **Check again**, opting users out with `"production"`, and handling `503` proxy responses are documented in the Preview Deployments PR.
