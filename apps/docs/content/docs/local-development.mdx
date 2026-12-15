@@ -46,9 +46,9 @@ If you use a local [app manifest](https://docs.slack.dev/app-manifests/configuri
 
 ### 4. Test a listener
 
-Run a command you registered in both Slack and Bolt. For the [overview example](/docs#handle-a-slash-command), run `/hello`. Expect “Working on it…” followed by “Hello from Vercel Functions.”
+Trigger a listener in Slack. For example, mention the app in a channel it’s joined or click a button in one of its messages. For the [overview example](/docs#handle-a-slash-command), run `/hello`.
 
-If Slack verifies the URL but the command fails, check the command’s own URL and your bot token. Slack’s URL check doesn’t run your listener.
+Slack’s URL check doesn’t run your listener. If the app doesn’t respond, check the feature’s **Request URL** and your bot token.
 
 ## Use the Slack CLI
 

@@ -1,15 +1,15 @@
 ---
 title: Quickstart
-description: Create a Slack app with the Next.js starter and test the /bolt command.
+description: Build and test a Slack Bolt app with the Next.js starter.
 type: guide
-summary: Use the Slack CLI and ngrok to run the starter locally, then test the slash command and button in Slack.
+summary: Run the starter locally with the Slack CLI and ngrok. Test app mentions and button clicks in your Slack workspace.
 related:
   - /docs
   - /docs/local-development
   - /docs/preview-deployments
 ---
 
-Run the [Next.js starter](https://github.com/vercel-labs/slack-bolt/tree/main/examples/nextjs) on your computer and try `/bolt` in Slack. The app replies immediately, then sends a button 10 seconds later.
+Run a Slack Bolt app on your computer with the [Next.js starter](https://github.com/vercel-labs/slack-bolt/tree/main/examples/nextjs). The app responds to mentions, sends messages, and handles button clicks.
 
 You’ll need:
 
@@ -67,7 +67,9 @@ Stop the app in the first terminal and run `slack run` again to load the secret.
 
 ## 6. Test in Slack
 
-Run `/bolt` in Slack. You should see “I’ll send you a button in 10 seconds.” Click **Got it** when the button appears. The message should change to “Thanks for confirming!”
+Invite the app to a channel and mention it in a message. The app replies with a greeting and suggests trying `/bolt`.
+
+Run `/bolt` in the channel. After 10 seconds, click **Got it** in the follow-up message. The message should change to “Thanks for confirming!”
 
 If the tunnel URL changes, [update all three URLs](#update-the-slack-urls) and restart the app.
 

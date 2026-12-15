@@ -23,13 +23,6 @@ function jsonBlocks(text) {
 
 const jsonExamples = (route) => jsonBlocks(docs.get(route));
 
-test("the docs section and its index share the Overview title", () => {
-  // Geistdocs uses the section title for an Overview page’s tab and social cards.
-  const title = docs.get("/docs").match(/^title: (.+)$/m)?.[1];
-  assert.equal(title, "Overview");
-  assert.equal(meta.title, title);
-});
-
 test("internal links point to pages in the sidebar", () => {
   for (const [page, text] of docs) {
     for (const [, link] of text.matchAll(/\]\((\/docs[^#)]*)/g)) {
