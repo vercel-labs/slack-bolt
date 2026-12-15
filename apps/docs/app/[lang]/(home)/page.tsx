@@ -59,7 +59,7 @@ const capabilities = [
     id: "receiver",
     title: "VercelReceiver for Bolt",
     description:
-      "Extend Bolt's HTTPReceiver on Vercel Functions, export POST and GET handlers, and keep listeners running after ack() with waitUntil.",
+      "Extend Bolt's HTTPReceiver on Vercel Functions, export POST and GET handlers, and keep processEvent work running after ack() with waitUntil.",
   },
   {
     id: "local",
