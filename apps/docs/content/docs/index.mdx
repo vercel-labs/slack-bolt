@@ -1,62 +1,63 @@
 ---
-title: Run a Slack app on Vercel Functions
+title: Overview
 navTitle: Overview
-description: Connect an existing Slack app to a Vercel Function with VercelReceiver and test the same HTTP route locally and on Vercel.
+description: Create a VercelReceiver, pass Slack's request into it, and keep listener work running after the reply.
 type: overview
-summary: Install @vercel/slack-bolt and expose VercelReceiver as a Next.js route handler.
+summary: Constructor, request handlers, first-request startup, and work that continues after ack().
 related:
-  - /docs/receiver
   - /docs/local-development
   - /docs/preview-deployments
   - /docs/production
 ---
 
-`VercelReceiver` connects a [Bolt for JavaScript](https://docs.slack.dev/tools/bolt-js/) app to a Vercel Function. Instead of starting an HTTP server, you export a request handler. The receiver lets the function return an acknowledgment to Slack while your listener finishes its work.
+Use `VercelReceiver` with Bolt so a Vercel Function can answer Slack. Create one receiver, then pass each request from Slack to it.
 
-Starting a new project? [Run the Next.js starter locally with the Slack CLI](/docs/local-development). To use an existing app, replace its server entry point with the route below.
+## Create the receiver
 
-## Install the receiver
+It accepts the same options as Slack's [HTTPReceiver](https://docs.slack.dev/tools/bolt-js/reference/classes/HTTPReceiver/).
 
-Use Node.js 22.19.0 or later and `@slack/bolt` `^4.7.3` or `^5.0.0`. If you use `@vercel/slack-bolt` v1, follow the [v2 migration guide](https://github.com/vercel-labs/slack-bolt/blob/main/packages/slack-bolt/MIGRATION.md).
-
-Install the v2 release candidate used by the starters:
-
-```bash
-pnpm add @vercel/slack-bolt@2.0.0-rc.1
-```
-
-## Connect your app to a Next.js route
-
-For a single workspace, set `SLACK_SIGNING_SECRET` and `SLACK_BOT_TOKEN` in your server environment. The receiver reads the signing secret automatically. Pass the bot token to `App`.
-
-```typescript title="src/bolt/app.ts"
-import { App } from "@slack/bolt";
+```typescript
 import { VercelReceiver } from "@vercel/slack-bolt";
 
-export const receiver = new VercelReceiver();
-const app = new App({
-  receiver,
-  token: process.env.SLACK_BOT_TOKEN,
-  deferInitialization: true,
+const receiver = new VercelReceiver();
+```
+
+These options are not accepted:
+
+- **`port`**: Export a handler. Do not call `app.start()`.
+- **`endpoints`**: Choose the public path in your framework.
+- **`customRoutes`**: Add non-Slack routes in your framework.
+- **`dispatchErrorHandler`**: A request Bolt cannot route returns an empty 404.
+
+## Handle a request
+
+The `fetch`, `POST`, and `GET` handlers are the same function. Each one takes a Web `Request` and returns a Web `Response`. The HTTP method selects the route.
+
+- **`POST`**: Events, commands, and interactions. The public URL can be any path.
+- **`GET`**: [OAuth install and redirect routes](/docs/production#wire-oauth-routes-for-multi-workspace-apps). The path has to match your installer options, or the receiver returns 404.
+- **`fetch`**: Call it with the request Slack sent.
+
+<FrameworkExamples className="not-prose my-6" />
+
+Pass the request before anything else reads its body. Reading the body with `request.json()`, `request.text()`, or `request.body.getReader()` makes the handler throw `TypeError: Pass the unread request body to VercelReceiver.`
+
+## Start on the first request
+
+Set `deferInitialization: true` on `App` so loading the file does not call Slack. The first event starts the app. Later requests wait for that same start. If it fails, the next event tries again.
+
+Slack's URL check does not start the app. Run a real command. Startup time counts toward [Slack's reply deadline](https://docs.slack.dev/tools/bolt-js/concepts/acknowledge).
+
+## Finish work after the reply
+
+Slack gets your reply when the listener calls `ack()`. Work you still `await` after that keeps running until it finishes, or until the function reaches its [duration limit](https://vercel.com/docs/functions/configuring-functions/duration). The receiver uses [`waitUntil`](https://vercel.com/docs/functions/functions-api-reference/vercel-functions-package#waituntil) so that work continues after the response is sent.
+
+```typescript
+app.command("/hello", async ({ ack, respond }) => {
+  await ack();
+  await respond("Hello from Vercel.");
 });
-
-// Keep your existing listeners here.
-
-export const { POST } = receiver;
 ```
 
-Remove `app.start()` and export `POST` from your Next.js App Router route. Next.js serves the route at `/api/slack/events`.
+If you call `respond()` without `await`, the function can stop before Slack receives the message.
 
-```typescript title="src/app/api/slack/events/route.ts"
-export { POST } from "@/bolt/app";
-```
-
-Use this path for events, commands, and interactions. Pass the request to the receiver without reading its body so Bolt can verify the signature. For other frameworks or a standalone Vercel Function, use [receiver.fetch](/docs/receiver#request-handlers).
-
-## Choose where to test the route
-
-| Environment | Where Slack sends requests |
-| --- | --- |
-| [Local development](/docs/local-development) | An HTTPS tunnel to your Next.js development server |
-| [Preview Deployments](/docs/preview-deployments) | A stable Production URL that routes selected requests to a Preview Deployment through the starter's proxy |
-| [Production](/docs/production) | Your project's Production domain, with optional OAuth routes for multiple workspaces |
+If a custom `processEventErrorHandler` throws, the receiver logs `Slack error handler failed`. When the response has already started, it ends that response. Otherwise Bolt's default error handler runs.

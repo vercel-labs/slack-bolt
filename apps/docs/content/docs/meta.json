@@ -4,7 +4,6 @@
   "root": true,
   "pages": [
     "index",
-    "receiver",
     "local-development",
     "preview-deployments",
     "production"

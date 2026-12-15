@@ -8,10 +8,10 @@ prerequisites:
   - /docs/production
 related:
   - /docs/production
-  - /docs/receiver
+  - /docs
 ---
 
-Test [VercelReceiver](/docs/receiver) changes on a Vercel Preview Deployment without changing Slack's request URLs or reinstalling the app. You can send only your requests to a preview while everyone else continues to use Production.
+Test [VercelReceiver](/docs) changes on a Vercel Preview Deployment without changing Slack's request URLs or reinstalling the app. You can send only your requests to a preview while everyone else continues to use Production.
 
 The [Next.js example](https://github.com/vercel-labs/slack-bolt/tree/main/examples/nextjs-preview-deployments) handles routing in its [Production proxy](https://github.com/vercel-labs/slack-bolt/blob/main/examples/nextjs-preview-deployments/src/proxy.ts), separately from `VercelReceiver`. The proxy verifies signed `POST` requests to `/api/slack/events` before looking up a route for Events API callbacks (`event_callback`), interactions, and slash commands. For a matching route, it rewrites the request to the same path on the preview, where `VercelReceiver` verifies the original signature again.
 

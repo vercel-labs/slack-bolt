@@ -5,13 +5,13 @@ description: Set Production credentials, deploy VercelReceiver to a stable domai
 type: guide
 summary: Deploy a single-workspace or OAuth app on Vercel and test delivery through the Production domain.
 prerequisites:
-  - /docs/receiver
+  - /docs
 related:
   - /docs/preview-deployments
   - /docs/local-development
 ---
 
-Deploy the [receiver route](/docs#connect-your-app-to-a-nextjs-route) to a stable Production domain so Slack can reach each new release without a URL change. Use a separate Slack app for local development so restarting a tunnel never changes where Production requests go.
+Deploy the [receiver route](/docs#handle-a-request) to a stable Production domain so Slack can reach each new release without a URL change. Use a separate Slack app for local development so restarting a tunnel never changes where Production requests go.
 
 ## Set Production environment variables
 
