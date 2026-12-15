@@ -26,7 +26,7 @@ pnpm add --save-exact @slack/bolt @vercel/slack-bolt@2.0.0-rc.1
 This Next.js route acknowledges the `/hello` command, then sends a reply:
 
 ```typescript
-// app/api/slack/events/route.ts
+// src/app/api/slack/events/route.ts
 import { App } from "@slack/bolt";
 import { VercelReceiver } from "@vercel/slack-bolt";
 
@@ -38,8 +38,8 @@ const app = new App({
 });
 
 app.command("/hello", async ({ ack, respond }) => {
-  await ack();
-  await respond("Hello!");
+  await ack("Working on it…");
+  await respond("Hello from Vercel Functions.");
 });
 
 export const { POST } = receiver;
@@ -108,4 +108,4 @@ Each example includes HTTP setup instructions, a `create-next-app` command and a
 
 - [Single workspace](https://github.com/vercel-labs/slack-bolt/tree/main/examples/nextjs): Run a Slack app with a bot token and signing secret
 - [Multiple workspaces with OAuth](https://github.com/vercel-labs/slack-bolt/tree/main/examples/nextjs-oauth): Store an installation for each workspace in Redis
-- [OAuth with preview deployments](https://github.com/vercel-labs/slack-bolt/tree/main/examples/nextjs-preview-deployments): Install in Production, then route `/bolt-preview` and button clicks to trusted previews
+- [OAuth with preview deployments](https://github.com/vercel-labs/slack-bolt/tree/main/examples/nextjs-preview-deployments): Install in Production, then route Slack events, interactions, and slash commands to trusted previews

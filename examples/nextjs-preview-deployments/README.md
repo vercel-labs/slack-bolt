@@ -106,13 +106,13 @@ Global Config is the trusted list of destinations. The [hostname check](./src/ro
 
 ### Preview for one user
 
-Replace the sample IDs and hostname below. This is the full store; if you're editing only the `slackPreviews` item, use the object inside it.
+Edit the value of `slackPreviews` in Global Config. Replace the sample IDs and hostname:
 
 ```json
 {
-  "slackPreviews": {
-    "T123": {
-      "users": { "U123": "my-bot-a1b2c3d4e-my-team.vercel.app" }
+  "T123": {
+    "users": {
+      "U123": "my-bot-a1b2c3d4e-my-team.vercel.app"
     }
   }
 }
@@ -126,13 +126,11 @@ Set `default` to send routable deliveries in `T123` to the preview, including th
 
 ```json
 {
-  "slackPreviews": {
-    "T123": {
-      "default": "my-bot-a1b2c3d4e-my-team.vercel.app",
-      "users": {
-        "U123": "my-bot-f5g6h7i8j-my-team.vercel.app",
-        "U456": "production"
-      }
+  "T123": {
+    "default": "my-bot-a1b2c3d4e-my-team.vercel.app",
+    "users": {
+      "U123": "my-bot-f5g6h7i8j-my-team.vercel.app",
+      "U456": "production"
     }
   }
 }

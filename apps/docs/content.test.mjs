@@ -14,10 +14,12 @@ const docs = new Map(
   ]),
 );
 
-function jsonExamples(route) {
-  const blocks = docs.get(route).matchAll(/^```json[^\n]*\n([\s\S]*?)^```/gm);
+function jsonBlocks(text) {
+  const blocks = text.matchAll(/^```json[^\n]*\n([\s\S]*?)^```/gm);
   return Array.from(blocks, ([, code]) => JSON.parse(code));
 }
+
+const jsonExamples = (route) => jsonBlocks(docs.get(route));
 
 test("internal links point to pages in the sidebar", () => {
   for (const [page, text] of docs) {
@@ -71,4 +73,26 @@ test("the preview example accepts the documented Global Config values", () => {
   assert.equal(previewUrl(single, teammate), undefined);
   assert.equal(previewUrl(workspace, user)?.hostname, workspace.T123.default);
   assert.equal(previewUrl(workspace, teammate), undefined);
+});
+
+test("the package README shows the overview's Next.js route", () => {
+  const readme = read("../../packages/slack-bolt/README.md");
+  const [next] = frameworkSnippets;
+  const example = `\`\`\`typescript\n// ${next.title}\n${next.code}\n\`\`\``;
+  assert.ok(readme.includes(example));
+});
+
+test("the preview example README uses the documented Global Config values", () => {
+  process.env.VERCEL_PROJECT_NAME = "my-bot";
+  process.env.VERCEL_URL = "my-bot-p0r0o0d0a-my-team.vercel.app";
+  const [, documented] = jsonExamples("/docs/preview-deployments");
+  const [single, workspace] = jsonBlocks(
+    read("../../examples/nextjs-preview-deployments/README.md"),
+  );
+  const { users } = workspace.T123;
+  const route = (userId) => previewUrl(workspace, { teamId: "T123", userId });
+  assert.deepEqual(single, documented);
+  assert.equal(route("U123")?.hostname, users.U123);
+  assert.equal(route("U456"), undefined);
+  assert.equal(route("U789")?.hostname, workspace.T123.default);
 });
