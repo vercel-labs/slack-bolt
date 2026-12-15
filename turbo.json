@@ -192,7 +192,8 @@
         ".env",
         ".env.local",
         ".env.production",
-        ".env.production.local"
+        ".env.production.local",
+        "$TURBO_ROOT$/packages/slack-bolt/CHANGELOG.md"
       ],
       "tags": ["ci"]
     },
