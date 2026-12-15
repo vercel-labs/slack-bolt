@@ -59,13 +59,13 @@ const capabilities = [
     id: "receiver",
     title: "VercelReceiver for Bolt",
     description:
-      "Extend Bolt's HTTPReceiver on Vercel Functions, export POST and GET handlers, and keep listeners running after ack() with waitUntil.",
+      "Extend Bolt's HTTPReceiver on Vercel Functions, export POST and GET handlers, and keep processEvent work running after ack() with waitUntil.",
   },
   {
     id: "local",
     title: "Local Slack CLI workflow",
     description:
-      "Start Next.js through .slack/hooks.json with slack run while ngrok and allowedDevOrigins forward HTTPS requests from Slack.",
+      "Run Next.js with slack run. An HTTPS tunnel forwards Slack requests to your local server.",
   },
   {
     id: "preview",

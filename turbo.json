@@ -178,6 +178,23 @@
       "dependsOn": ["@vercel/slack-bolt#build"],
       "inputs": ["$TURBO_DEFAULT$", "!*.md"],
       "tags": ["ci"]
+    },
+    "docs#build": {
+      "dependsOn": ["^build"],
+      "outputs": [".next/**", "!.next/cache/**", "!.next/dev/**"],
+      "env": [
+        "GITHUB_TOKEN",
+        "NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL",
+        "VERCEL_ENV"
+      ],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        ".env",
+        ".env.local",
+        ".env.production",
+        ".env.production.local"
+      ],
+      "tags": ["ci"]
     }
   }
 }
