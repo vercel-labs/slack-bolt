@@ -19,10 +19,10 @@ These docs cover the receiver, local Slack CLI integration, preview deployments,
 
 `@vercel/slack-bolt` requires Node.js 22.19.0 or later and `@slack/bolt` `^4.7.3` or `^5.0.0`.
 
-Install `@slack/bolt` and the v2 release candidate of `@vercel/slack-bolt`:
+Install `@slack/bolt` and `@vercel/slack-bolt`:
 
 ```bash
-pnpm add --save-exact @slack/bolt @vercel/slack-bolt@2.0.0-rc.1
+pnpm add @slack/bolt @vercel/slack-bolt
 ```
 
 Expected output confirms both packages in `package.json`:
@@ -30,12 +30,8 @@ Expected output confirms both packages in `package.json`:
 ```text
 dependencies:
 + @slack/bolt 5.2.0
-+ @vercel/slack-bolt 2.0.0-rc.1
++ @vercel/slack-bolt 2.0.0
 ```
-
-<Callout type="info">
-  `@vercel/slack-bolt` v2 is a prerelease. If you are upgrading from v1.7.9, follow the [v2 migration guide](https://github.com/vercel-labs/slack-bolt/blob/main/packages/slack-bolt/MIGRATION.md).
-</Callout>
 
 ## Handle Slack events in a Next.js route
 
