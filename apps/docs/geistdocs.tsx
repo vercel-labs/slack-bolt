@@ -38,46 +38,45 @@ export const nav = [
 ];
 
 export const suggestions = [
-  "What is Geistdocs?",
-  "What can I make with Geistdocs?",
-  "What syntax does Geistdocs support?",
-  "How do I deploy my Geistdocs site?",
+  "How does VercelReceiver use waitUntil after ack()?",
+  "How do I run a Next.js Slack Bolt app with the Slack CLI?",
+  "How do I route Slack slash commands to a Preview Deployment?",
+  "How do I wire OAuth routes with receiver.GET in Next.js?",
 ];
 
-export const title = "Geistdocs Documentation";
+export const title = "Slack Bolt on Vercel";
 
 export const prompt =
-  "You are a helpful assistant specializing in answering questions about Geistdocs, a modern documentation template built with Next.js and Fumadocs.";
+  "You are a technical documentation assistant for @vercel/slack-bolt, Vercel's receiver and deployment guides for running Slack Bolt apps on Vercel Functions. Answer questions about VercelReceiver, local development with the Slack CLI, preview deployments, and production hosting on Vercel. For Bolt listener APIs, Block Kit, or Slack platform behavior, direct users to Slack's Bolt for JavaScript documentation at https://docs.slack.dev/tools/bolt-js/.";
 
-export const ai = {
-  footer: (
-    <div className="text-right">
-      <a href="https://example.com">Powered by your AI provider</a>
-    </div>
-  ),
-} satisfies GeistdocsAIConfig;
+export const ai = {} satisfies GeistdocsAIConfig;
 
 export const agent = {
   product: {
-    name: "Geistdocs",
+    name: "@vercel/slack-bolt",
     description:
-      "Geistdocs is a package-backed documentation system for creating Next.js and Fumadocs sites with shared Vercel documentation patterns.",
-    category: "Documentation",
-    audience: ["Documentation authors", "Developer experience teams"],
+      "A Slack Bolt receiver and deployment toolkit for running Bolt for JavaScript apps on Vercel Functions with waitUntil lifecycle tracking, Slack CLI support, preview deployments, and production hosting.",
+    category: "Developer Tools",
+    audience: ["TypeScript developers", "Slack app developers", "Vercel teams"],
     useCases: [
-      "Create package-backed documentation sites",
-      "Expose docs as AI-readable Markdown",
-      "Share Vercel docs UI and runtime behavior across projects",
+      "Run Slack Bolt HTTPReceiver apps on Vercel Functions using VercelReceiver and waitUntil",
+      "Develop Next.js Slack Bolt apps locally with the Slack CLI and ngrok",
+      "Route Slack slash commands and block actions from Production to Vercel Preview Deployments",
+      "Deploy single-workspace and multi-workspace OAuth Slack Bolt apps to Vercel Production",
     ],
-  },
-  api: {
-    siteOpenApiUrl: "/openapi.json",
   },
   links: [
     {
-      label: "Geistdocs source",
+      label: "GitHub repository",
       href: `https://github.com/${github.owner}/${github.repo}`,
-      description: "Source repository for the Geistdocs package and template",
+      description:
+        "Source code for @vercel/slack-bolt and Next.js starter examples",
+    },
+    {
+      label: "Slack Bolt for JavaScript docs",
+      href: "https://docs.slack.dev/tools/bolt-js/",
+      description:
+        "Official Slack documentation for Bolt listeners, middleware, OAuth, and Block Kit",
     },
   ],
 } satisfies GeistdocsAgentReadinessConfig;
@@ -86,16 +85,8 @@ export const translations = {
   en: {
     displayName: "English",
   },
-  cn: {
-    displayName: "Chinese",
-    search: "搜尋文檔",
-  },
 };
 
 export const basePath: string | undefined = undefined;
 
-/**
- * Unique identifier for this site, used in markdown request tracking analytics.
- * Each site using geistdocs should set this to a unique value (e.g. "ai-sdk-docs", "next-docs").
- */
-export const siteId: string | undefined = undefined;
+export const siteId: string | undefined = "slack-bolt-docs";

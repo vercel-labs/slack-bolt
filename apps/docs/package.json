@@ -1,6 +1,6 @@
 {
   "name": "docs",
-  "description": "Template for Geistdocs projects.",
+  "description": "Documentation for @vercel/slack-bolt.",
   "version": "0.0.0",
   "private": true,
   "scripts": {

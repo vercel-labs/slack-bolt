@@ -1,0 +1,26 @@
+---
+title: Run a Slack Bolt app locally with the Slack CLI
+navTitle: Local Development
+description: Set up local HTTP development for a Next.js Slack Bolt app using the Slack CLI, .slack/hooks.json, ngrok, and allowedDevOrigins.
+type: guide
+summary: How to run @vercel/slack-bolt starters locally using the Slack CLI, ngrok HTTPS tunnels, and Next.js allowedDevOrigins.
+prerequisites:
+  - /docs/receiver
+related:
+  - /docs/receiver
+  - /docs/production
+---
+
+You can run a Next.js Slack Bolt app locally with the [Slack CLI](https://docs.slack.dev/tools/slack-cli/) over an HTTPS tunnel while Next.js handles hot reloading.
+
+## Prerequisites
+
+Requirements for Node.js, the Slack CLI, ngrok, and a Slack test workspace are documented in the Local Development PR.
+
+## Create and configure a local app
+
+Steps for `slack create`, `slack env init`, `.slack/hooks.json`, and `manifest.json` tunnel URLs are documented in the Local Development PR.
+
+## Run Next.js through the Slack CLI
+
+Steps for `slack run`, `allowedDevOrigins` in `next.config.ts`, `SLACK_SIGNING_SECRET`, and `slack manifest sync` are documented in the Local Development PR.

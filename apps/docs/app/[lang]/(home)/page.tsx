@@ -18,9 +18,9 @@ import { Hero } from "./components/hero";
 import { OneTwoSection } from "./components/one-two-section";
 import { TextGridSection } from "./components/text-grid-section";
 
-const title = "Geistdocs";
+const title = "Slack Bolt on Vercel";
 const description =
-  "A Vercel documentation template built with Next.js and Fumadocs. Designed for spinning up documentation sites quickly and consistently.";
+  "Run Slack Bolt apps on Vercel Functions with waitUntil lifecycle tracking, Slack CLI support, preview deployments, and production hosting.";
 
 export const generateMetadata = async ({
   params,
@@ -54,70 +54,68 @@ export const generateMetadata = async ({
   };
 };
 
-const textGridSection = [
+const capabilities = [
   {
-    id: "runtime",
-    title: "Package-backed runtime",
+    id: "receiver",
+    title: "VercelReceiver for Bolt",
     description:
-      "Share navigation, search, Ask AI, page actions, and rendering behavior through one versioned package.",
+      "Extend Bolt's HTTPReceiver on Vercel Functions, export POST and GET handlers, and keep listeners running after ack() with waitUntil.",
   },
   {
-    id: "content",
-    title: "Project-owned content",
+    id: "local",
+    title: "Local Slack CLI workflow",
     description:
-      "Keep documentation, configuration, and thin adapters in the product repository where teams already work.",
+      "Start Next.js through .slack/hooks.json with slack run while ngrok and allowedDevOrigins forward HTTPS requests from Slack.",
   },
   {
-    id: "agents",
-    title: "Agent-readable by default",
+    id: "preview",
+    title: "Preview deployment routing",
     description:
-      "Publish llms.txt, agents.md, a semantic sitemap, and focused Markdown versions of documentation pages.",
+      "Route signed slash commands and block actions from Production to a Vercel Preview Deployment using Global Config and OIDC Trusted Sources.",
   },
   {
-    id: "shapes",
-    title: "Flexible site shapes",
+    id: "production",
+    title: "Production hosting and OAuth",
     description:
-      "Support localized, versioned, multi-section, base-path, and root-mounted documentation without forking the runtime.",
+      "Deploy single-workspace or multi-workspace OAuth apps with encrypted Redis installation storage and Deployment Protection configured for Slack.",
   },
 ];
 
-const COMMAND_FOR_HUMANS = "npx @vercel/geistdocs init";
-const COMMAND_FOR_AGENTS = "npx @vercel/geistdocs init --agent";
+const COMMAND_INSTALL =
+  "pnpm add --save-exact @slack/bolt @vercel/slack-bolt@2.0.0-rc.1";
+const COMMAND_STARTER =
+  "slack create my-slack-app -t vercel-labs/slack-bolt --subdir examples/nextjs";
 
 const HomePage = async ({ params }: PageProps<"/[lang]">) => {
   const { lang } = await params;
 
   return (
     <div className="mx-auto w-full max-w-[1448px] px-4 sm:px-6">
-      <Hero
-        badge="Geistdocs is now in beta"
-        description={description}
-        title={title}
-      >
-        <CommandPromptRoot defaultValue="humans">
+      <Hero description={description} title={title}>
+        <CommandPromptRoot defaultValue="install">
           <CommandPromptList>
-            <CommandPromptTrigger className="min-w-[90px]" value="humans">
-              For humans
+            <CommandPromptTrigger className="min-w-[96px]" value="install">
+              Install package
             </CommandPromptTrigger>
             <CommandPromptTriggerDivider />
-            <CommandPromptTrigger className="min-w-[84px]" value="agents">
-              For agents
+            <CommandPromptTrigger className="min-w-[96px]" value="starter">
+              Slack CLI starter
             </CommandPromptTrigger>
           </CommandPromptList>
           <CommandPromptSurface>
             <CommandPromptPrefix>$</CommandPromptPrefix>
             <CommandPromptViewport>
               <CommandPromptContent
-                copyValue={COMMAND_FOR_HUMANS}
-                value="humans"
+                copyValue={COMMAND_INSTALL}
+                value="install"
               >
-                {COMMAND_FOR_HUMANS}
+                {COMMAND_INSTALL}
               </CommandPromptContent>
               <CommandPromptContent
-                copyValue={COMMAND_FOR_AGENTS}
-                value="agents"
+                copyValue={COMMAND_STARTER}
+                value="starter"
               >
-                {COMMAND_FOR_AGENTS}
+                {COMMAND_STARTER}
               </CommandPromptContent>
             </CommandPromptViewport>
             <CommandPromptCopy />
@@ -127,44 +125,33 @@ const HomePage = async ({ params }: PageProps<"/[lang]">) => {
       <div className="flex flex-col">
         <TextGridSection
           className="@min-[640px]:mt-16 mt-12"
-          data={textGridSection}
-          description="Geistdocs combines a shared runtime with local ownership, so documentation teams can standardize behavior without centralizing every page."
-          title="A complete foundation for product documentation"
+          data={capabilities}
+          description="@vercel/slack-bolt handles the receiver and Vercel lifecycle while Slack's Bolt SDK handles listeners, middleware, and Block Kit."
+          title="Focused on the Vercel layer"
         />
         <OneTwoSection
           className="@min-[640px]:mt-16 mt-12"
-          description="Every generated project starts as a normal Next.js application. Write MDX locally, configure the shared shell, and deploy with the same workflow as the product it documents."
-          title="Keep documentation close to the product"
-        >
-          <div className="grid w-full max-w-3xl gap-3 justify-self-end rounded-lg border bg-background-100 p-6 font-mono text-sm">
-            <p>content/docs/ stores the documentation source.</p>
-            <p>geistdocs.tsx defines product and agent metadata.</p>
-            <p>@vercel/geistdocs provides the shared runtime.</p>
-          </div>
-        </OneTwoSection>
-        <OneTwoSection
-          description="Agents can discover the documentation corpus, choose a focused page, and recover from stale links without parsing the interactive application shell."
-          title="Give agents a direct path through the docs"
+          description="Read the full documentation or fetch Markdown endpoints directly from a coding agent."
+          title="Built for developers and coding agents"
         >
           <ul className="grid w-full max-w-3xl gap-4 justify-self-end rounded-lg border bg-background-100 p-6 text-gray-900">
             <li>
               <a
                 className="underline"
-                href={getLocalizedPath(lang, "/agents.md")}
+                href={getLocalizedPath(lang, "/docs/receiver")}
               >
-                /agents.md
+                /docs/receiver
               </a>{" "}
-              explains when to use the product and where to find authoritative
-              context.
+              documents VercelReceiver, VercelReceiverOptions, and request mapping.
             </li>
             <li>
               <a
                 className="underline"
-                href={getLocalizedPath(lang, "/sitemap.md")}
+                href={getLocalizedPath(lang, "/docs/preview-deployments")}
               >
-                /sitemap.md
+                /docs/preview-deployments
               </a>{" "}
-              maps documentation pages by purpose, summary, and prerequisites.
+              covers Production-to-Preview routing with Global Config.
             </li>
             <li>
               <a
@@ -173,11 +160,11 @@ const HomePage = async ({ params }: PageProps<"/[lang]">) => {
               >
                 /llms.txt
               </a>{" "}
-              provides the complete documentation corpus as Markdown.
+              serves the complete documentation corpus as Markdown.
             </li>
           </ul>
         </OneTwoSection>
-        <CTA cta="Get started" href="/docs" title="Start your docs today" />
+        <CTA cta="Read the docs" href="/docs" title="Start with @vercel/slack-bolt" />
       </div>
     </div>
   );
