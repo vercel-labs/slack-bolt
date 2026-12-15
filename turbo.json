@@ -180,7 +180,7 @@
       "tags": ["ci"]
     },
     "docs#build": {
-      "dependsOn": ["^build"],
+      "dependsOn": ["^build", "typecheck"],
       "outputs": [".next/**", "!.next/cache/**", "!.next/dev/**"],
       "env": [
         "GITHUB_TOKEN",
