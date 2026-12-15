@@ -1,9 +1,9 @@
 ---
-title: Test VercelReceiver locally with the Slack CLI
+title: Local development
 navTitle: Local Development
-description: Route Slack requests through an HTTPS tunnel to VercelReceiver in the Next.js starter and test a response after ack().
+description: Run your app with the Slack CLI and forward Slack's HTTPS requests to that local port.
 type: guide
-summary: Run the single-workspace Next.js starter with slack run, point Slack at /api/slack/events, and verify the receiver handles commands and button clicks.
+summary: Use the Slack CLI to run the app locally, then forward Slack's HTTPS requests to the port it is listening on.
 prerequisites:
   - /docs
 related:
@@ -11,47 +11,63 @@ related:
   - /docs/production
 ---
 
-Test `VercelReceiver` without deploying by forwarding Slack requests to your local Next.js server. The [single-workspace starter](https://github.com/vercel-labs/slack-bolt/tree/main/examples/nextjs) exports the receiver's `POST` handler at `/api/slack/events`. Slack needs a public HTTPS URL for this route because the receiver uses HTTP rather than Socket Mode.
+Slack delivers events, slash commands, and interactions as HTTPS POST requests to a Request URL. A localhost address is not reachable from Slack. Forward the public HTTPS URL to the local listening port.
 
-## Create the Next.js project
+## Run the app with the Slack CLI
 
-Use Node.js 22.19.0 or later and [sign in to the Slack CLI](https://docs.slack.dev/tools/slack-cli/) with a workspace where you can install a test app.
+[Install the Slack CLI](https://docs.slack.dev/tools/slack-cli/), [authorize a workspace](https://docs.slack.dev/tools/slack-cli/guides/authorizing-the-slack-cli/), and start the app with [slack run](https://docs.slack.dev/tools/slack-cli/reference/commands/slack_run/).
 
-```bash
-slack create my-slack-app -t vercel-labs/slack-bolt --subdir examples/nextjs
-cd my-slack-app
-slack env init
+The slack run command executes the start hook in .slack/hooks.json. Bolt's default hook opens a Socket Mode connection. For this receiver, override that hook with the command that serves your HTTP route. The [hooks reference](https://docs.slack.dev/tools/slack-cli/reference/hooks) documents each hook and both connection modes.
+
+```json title=".slack/hooks.json"
+{
+  "hooks": {
+    "get-hooks": "npx -q --no-install -p @slack/cli-hooks slack-cli-get-hooks",
+    "start": "npm start"
+  }
+}
 ```
 
-If you already installed a test app, run `slack app link --environment local` from the project directory.
+Keep the get-hooks command. It tells the CLI to run start as one long-running process and to set `SLACK_BOT_TOKEN` in that process. The CLI does not set `SLACK_SIGNING_SECRET`. Copy that value from the app's Basic Information page into the environment the start command loads:
 
-## Point Slack at the receiver
+```bash title=".env"
+SLACK_SIGNING_SECRET=your-signing-secret
+```
 
-In a separate terminal, start an HTTPS tunnel to port 3000. For example, with [ngrok](https://ngrok.com/), run:
+Restart slack run after saving that file. The receiver rejects a request it cannot verify.
+
+## Forward the port
+
+Forward the public HTTPS URL to the port that command listens on. This uses port 3000 with [ngrok](https://ngrok.com/docs/getting-started/):
 
 ```bash
 ngrok http 3000
 ```
 
-In `manifest.json`, replace all three occurrences of `https://example.com` with the HTTPS origin from your tunnel. Keep `/api/slack/events` on the slash command, event subscription, and interactivity URLs.
+Copy the https address and add your route path. Write that URL into the project manifest for the slash command, the event subscription, and interactivity. The CLI does not choose this URL. Replace the origin and keep the path:
 
-The starter's [`next.config.ts`](https://github.com/vercel-labs/slack-bolt/blob/main/examples/nextjs/next.config.ts) reads the event subscription hostname into `allowedDevOrigins`. If the hostname changes, update all three URLs, run `slack manifest sync`, select the project manifest, and restart `slack run`.
-
-## Start Next.js and configure request verification
-
-Run `slack run` in the project directory and select your test workspace. The starter's [CLI hooks](https://github.com/vercel-labs/slack-bolt/blob/main/examples/nextjs/.slack/hooks.json) start Next.js with `npm run dev` and leave hot reloading to Next.js.
-
-In another terminal, run `slack app settings` from the project directory. Copy the signing secret from **Basic Information** into `.env` so `VercelReceiver` can verify incoming requests. Leave `SLACK_BOT_TOKEN` blank because the CLI supplies it.
-
-```bash title=".env"
-SLACK_SIGNING_SECRET=your_signing_secret_here
-SLACK_BOT_TOKEN=
+```json title="manifest.json"
+{
+  "slash_commands": [
+    {
+      "command": "/hello",
+      "url": "https://example.com/api/slack/events" // [!code --]
+      "url": "https://your-ngrok-url.ngrok.app/api/slack/events" // [!code ++]
+    }
+  ],
+  "event_subscriptions": {
+    "request_url": "https://example.com/api/slack/events", // [!code --]
+    "request_url": "https://your-ngrok-url.ngrok.app/api/slack/events" // [!code ++]
+  },
+  "interactivity": {
+    "request_url": "https://example.com/api/slack/events" // [!code --]
+    "request_url": "https://your-ngrok-url.ngrok.app/api/slack/events" // [!code ++]
+  }
+}
 ```
 
-Stop and restart `slack run`. If you linked an existing app, run `slack manifest sync` and select the project manifest. In **Event Subscriptions**, confirm that Slack shows the request URL as verified.
+The manifest file is manifest.json. When the Slack config sets the manifest source to local, [slack run](https://docs.slack.dev/tools/slack-cli/reference/commands/slack_run/) uploads that file to the Slack app. [slack manifest sync](https://docs.slack.dev/tools/slack-cli/reference/commands/slack_manifest_sync) uploads it without starting the server. [App manifests](https://docs.slack.dev/app-manifests/configuring-apps-with-app-manifests/) describes the file. If the source is remote, edit the manifest in app settings instead.
 
-## Test a response after acknowledgment
+When the tunnel address changes, update the three URLs in the manifest and run slack run again.
 
-Invite the app to a Slack channel and run `/bolt`. The [command listener](https://github.com/vercel-labs/slack-bolt/blob/main/examples/nextjs/src/bolt/app.ts) calls `ack()` immediately, then sends a **Got it** button about 10 seconds later. Click **Got it** to test the same route with a button interaction. The message changes to `Thanks for confirming!`.
-
-For multi-workspace apps, follow the [OAuth starter](https://github.com/vercel-labs/slack-bolt/tree/main/examples/nextjs-oauth) or the [preview deployments starter](https://github.com/vercel-labs/slack-bolt/tree/main/examples/nextjs-preview-deployments) for the additional redirect URL and installation steps.
+A verified Request URL only means Slack reached your process. A command, event, or interaction is what runs the listener.
