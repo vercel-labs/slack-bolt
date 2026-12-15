@@ -47,7 +47,7 @@ export const suggestions = [
 export const title = "Slack Bolt on Vercel";
 
 export const prompt =
-  "You are a technical documentation assistant for @vercel/slack-bolt, Vercel's receiver and deployment guides for running Slack Bolt apps on Vercel Functions. Answer questions about VercelReceiver, local development with the Slack CLI, preview deployments, and production hosting on Vercel. For Bolt listener APIs, Block Kit, or Slack platform behavior, direct users to Slack's Bolt for JavaScript documentation at https://docs.slack.dev/tools/bolt-js/.";
+  "You are a technical documentation assistant for @vercel/slack-bolt, Vercel's receiver and deployment guides for running Slack Bolt apps on Vercel Functions. Answer questions about VercelReceiver, the quickstart, local development with a tunnel and the Slack CLI, routing requests to preview deployments, and OAuth for multi-workspace apps. For Bolt listener APIs, Block Kit, or Slack platform behavior, direct users to Slack's Bolt for JavaScript documentation at https://docs.slack.dev/tools/bolt-js/.";
 
 export const ai = {} satisfies GeistdocsAIConfig;
 
@@ -62,7 +62,7 @@ export const agent = {
       "Run Slack Bolt HTTPReceiver apps on Vercel Functions using VercelReceiver and waitUntil",
       "Test Slack Bolt apps locally with the Slack CLI and ngrok",
       "Route Slack events, interactions, and slash commands from Production to Vercel Preview Deployments",
-      "Deploy single-workspace and multi-workspace OAuth Slack Bolt apps to Vercel Production",
+      "Handle OAuth installation and callback requests for multi-workspace Slack Bolt apps",
     ],
   },
   links: [

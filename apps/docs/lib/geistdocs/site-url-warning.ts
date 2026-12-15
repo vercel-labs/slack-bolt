@@ -5,6 +5,6 @@ if (siteUrlIssue && process.env.NODE_ENV === "production") {
     `${siteUrlIssue}. Absolute site URLs will use http://localhost:3000.`,
     {
       code: "GEISTDOCS_SITE_URL_FALLBACK",
-    }
+    },
   );
 }
