@@ -45,7 +45,7 @@ These requests stay on Production, where `VercelReceiver` handles them directly:
 
 - **Endpoint verification:** Events API `url_verification` challenges and Slack's SSL check (`ssl_check=1`), along with unsigned or non-`POST` requests and other content types.
 - **Installation lifecycle:** `app_uninstalled` and `tokens_revoked` events, so Production's `app_uninstalled` listener removes the workspace installation from Redis.
-- **Org-wide installs and deliveries without a workspace ID:** Requests with `is_enterprise_install` set or no installation `team_id`, because the starter supports workspace installations only.
+- **Org-wide installs and deliveries without a workspace ID:** Requests with `is_enterprise_install` set to `true` or no installation `team_id`, because the starter supports workspace installations only.
 
 Because `app_rate_limited` arrives without an inner `event`, Bolt verifies its signature but doesn't dispatch it to an ordinary event listener. In `src/bolt/app.ts`, `PreviewApp` extends `App` and overrides `processEvent` to call `event.ack()` and log a warning on whichever deployment the workspace `default` selects.
 
