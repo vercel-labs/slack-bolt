@@ -59,13 +59,13 @@ const capabilities = [
     id: "receiver",
     title: "VercelReceiver for Bolt",
     description:
-      "Extend Bolt's HTTPReceiver on Vercel Functions, export POST and GET handlers, and keep listeners running after ack() with waitUntil.",
+      "Extend Bolt's HTTPReceiver on Vercel Functions, export POST and GET handlers, and keep processEvent work running after ack() with waitUntil.",
   },
   {
     id: "local",
     title: "Local Slack CLI workflow",
     description:
-      "Start Next.js through .slack/hooks.json with slack run while ngrok and allowedDevOrigins forward HTTPS requests from Slack.",
+      "Run Next.js with slack run. An HTTPS tunnel forwards Slack requests to your local server.",
   },
   {
     id: "preview",
@@ -81,8 +81,7 @@ const capabilities = [
   },
 ];
 
-const COMMAND_INSTALL =
-  "pnpm add --save-exact @slack/bolt @vercel/slack-bolt@2.0.0-rc.1";
+const COMMAND_INSTALL = "pnpm add @slack/bolt @vercel/slack-bolt";
 const COMMAND_STARTER =
   "slack create my-slack-app -t vercel-labs/slack-bolt --subdir examples/nextjs";
 

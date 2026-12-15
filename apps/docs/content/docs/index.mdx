@@ -11,28 +11,18 @@ related:
   - /docs/production
 ---
 
-`@vercel/slack-bolt` runs [Slack Bolt for JavaScript](https://docs.slack.dev/tools/bolt-js/) apps on [Vercel Functions](https://vercel.com/docs/functions) without starting an HTTP server. Its `VercelReceiver` class extends Bolt's `HTTPReceiver`, converts Web `Request` objects for Bolt, and registers every event listener with Vercel's [`waitUntil`](https://vercel.com/docs/functions/functions-api-reference/vercel-functions-package#waituntil) so work finishes after `ack()`.
+`@vercel/slack-bolt` runs Slack Bolt for JavaScript apps on [Vercel Functions](https://vercel.com/docs/functions) without starting an HTTP server. Its `VercelReceiver` class extends Bolt's `HTTPReceiver`, adapts Web `Request` objects for Bolt, and registers `processEvent` work with Vercel's [`waitUntil`](https://vercel.com/docs/functions/functions-api-reference/vercel-functions-package#waituntil) so processing after `ack()` can continue up to the function's duration limit.
 
-## What Vercel owns in this stack
-
-These docs cover the four layers Vercel owns. Slack owns Bolt itself, so listener APIs, Block Kit, OAuth token scopes, and Slack manifest syntax link directly to Slack's documentation.
-
-| Area | Owner | Where to read |
-| --- | --- | --- |
-| `VercelReceiver` lifecycle, `waitUntil`, and route handlers | Vercel | [Receiver Reference](/docs/receiver) |
-| Local development with the Slack CLI and ngrok | Vercel | [Local Development](/docs/local-development) |
-| Routing Slack commands to Vercel Preview Deployments | Vercel | [Preview Deployments](/docs/preview-deployments) |
-| Deploying single-workspace and OAuth apps to Production | Vercel | [Production](/docs/production) |
-| Bolt listeners, middleware, Block Kit, and Slack APIs | Slack | [Slack Bolt for JavaScript docs](https://docs.slack.dev/tools/bolt-js/) |
+These docs cover the receiver, local Slack CLI integration, preview deployments, and production hosting on Vercel. Slack owns Bolt itself, so read the [Slack Bolt for JavaScript documentation](https://docs.slack.dev/tools/bolt-js/) for listeners, middleware, Block Kit, and Slack APIs.
 
 ## Install @vercel/slack-bolt
 
 `@vercel/slack-bolt` requires Node.js 22.19.0 or later and `@slack/bolt` `^4.7.3` or `^5.0.0`.
 
-Install `@slack/bolt` and the v2 release candidate of `@vercel/slack-bolt`:
+Install `@slack/bolt` and `@vercel/slack-bolt`:
 
 ```bash
-pnpm add --save-exact @slack/bolt @vercel/slack-bolt@2.0.0-rc.1
+pnpm add @slack/bolt @vercel/slack-bolt
 ```
 
 Expected output confirms both packages in `package.json`:
@@ -40,16 +30,14 @@ Expected output confirms both packages in `package.json`:
 ```text
 dependencies:
 + @slack/bolt 5.2.0
-+ @vercel/slack-bolt 2.0.0-rc.1
++ @vercel/slack-bolt 2.0.0
 ```
-
-<Callout type="info">
-  `@vercel/slack-bolt` v2 is a prerelease. If you are upgrading from v1.7.9, follow the [v2 migration guide](https://github.com/vercel-labs/slack-bolt/blob/main/packages/slack-bolt/MIGRATION.md).
-</Callout>
 
 ## Handle Slack events in a Next.js route
 
-Create a `VercelReceiver`, pass it to Bolt's `App` with `deferInitialization: true`, and export `POST` from your Next.js App Router route handler. `VercelReceiver` reads `process.env.SLACK_SIGNING_SECRET` by default and verifies every incoming Slack signature before running listeners.
+Before running this route, set both `SLACK_SIGNING_SECRET` and `SLACK_BOT_TOKEN` in your environment, and configure a `/hello` [slash command in your Slack app](https://docs.slack.dev/interactivity/implementing-slash-commands/) pointing to `https://<your_domain>/api/slack/events`.
+
+Create a `VercelReceiver`, pass it to Bolt's `App` with `deferInitialization: true`, and export `POST` from your Next.js App Router route handler. `VercelReceiver` reads `process.env.SLACK_SIGNING_SECRET` by default and Bolt verifies every incoming Slack signature before running `processEvent`.
 
 ```typescript title="src/app/api/slack/events/route.ts"
 import { App } from "@slack/bolt";
@@ -70,7 +58,7 @@ app.command("/hello", async ({ ack, respond }) => {
 export const { POST } = receiver;
 ```
 
-When Slack sends `/hello` to `POST /api/slack/events`, `ack()` returns HTTP `200` within Slack's 3-second window, and `waitUntil` keeps the Vercel Function alive until `respond()` completes.
+Slack requires an acknowledgment within 3 seconds of receiving `/hello` at `POST /api/slack/events`. Calling `ack()` sends the HTTP `200` response, and `waitUntil` keeps `processEvent` work alive until `respond()` finishes or the Vercel Function reaches its configured duration limit.
 
 ## Choose a starter example
 
