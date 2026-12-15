@@ -1,9 +1,4 @@
-import {
-  App,
-  type BlockAction,
-  type ReceiverEvent,
-  type RespondArguments,
-} from "@slack/bolt";
+import { App, type BlockAction, type RespondArguments } from "@slack/bolt";
 import { VercelReceiver } from "@vercel/slack-bolt";
 import manifest from "../../manifest.json";
 import { createInstallationStore } from "../lib/installation-store";
@@ -31,20 +26,7 @@ const receiver = new VercelReceiver({
   },
 });
 
-class PreviewApp extends App {
-  override async processEvent(event: ReceiverEvent): Promise<void> {
-    // Slack sends this notice without an inner event. Bolt has already
-    // checked the signature, but won't dispatch the notice to a listener.
-    if (event.body.type === "app_rate_limited") {
-      await event.ack();
-      this.logger.warn("Slack reported an Events API rate limit.");
-      return;
-    }
-    await super.processEvent(event);
-  }
-}
-
-const app = new PreviewApp({ receiver, deferInitialization: true });
+const app = new App({ receiver, deferInitialization: true });
 
 function status(teamId: string, userId: string): RespondArguments {
   const environment = process.env.VERCEL_ENV ?? "development";

@@ -33,7 +33,6 @@ export function slackActor(
   }
 
   const payload = jsonObject(body);
-  if (payload.type === "app_rate_limited") return actor(payload.team_id);
   if (payload.type !== "event_callback") return;
   const event = payload.event;
   if (!isMap(event) || !id(event.type)) throw new Error("Missing Slack event");
