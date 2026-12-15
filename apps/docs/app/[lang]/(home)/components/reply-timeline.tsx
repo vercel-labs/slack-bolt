@@ -1,3 +1,5 @@
+import { SlackLogo } from "./slack-logo";
+
 export const ReplyTimeline = () => (
   <div
     role="img"
@@ -82,16 +84,7 @@ export const ReplyTimeline = () => (
 function SlackIcon() {
   return (
     <div className="grid size-6 shrink-0 place-items-center rounded-md bg-white ring-1 ring-gray-alpha-400 sm:size-7">
-      <svg aria-hidden="true" className="size-4 sm:size-5" viewBox="0 0 32 32">
-        {["#36C5F0", "#2EB67D", "#ECB22E", "#E01E5A"].map((fill, i) => (
-          <path
-            key={fill}
-            fill={fill}
-            transform={`rotate(${90 * i} 16 16)`}
-            d="M12 1a3.4 3.4 0 0 0 0 6.8h3.4V4.4A3.4 3.4 0 0 0 12 1ZM4.4 8.6a3.4 3.4 0 0 0 0 6.8H12a3.4 3.4 0 1 0 0-6.8Z"
-          />
-        ))}
-      </svg>
+      <SlackLogo className="size-4 sm:size-5" />
     </div>
   );
 }
