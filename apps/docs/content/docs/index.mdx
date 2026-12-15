@@ -1,9 +1,9 @@
 ---
-title: Deploy Slack Bolt on Vercel
+title: Run a Slack app on Vercel Functions
 navTitle: Overview
-description: VercelReceiver brings immediate replies, work that finishes after the answer, and previews to Bolt for JavaScript. Build Slack apps that can answer right away, finish after the reply, and be tested in Slack before they go live.
+description: Connect an existing Slack app to a Vercel Function with VercelReceiver and test the same HTTP route locally and on Vercel.
 type: overview
-summary: Overview of @vercel/slack-bolt, what Vercel owns versus what Slack owns, installation, minimal Next.js setup, and starter examples.
+summary: Install @vercel/slack-bolt and expose VercelReceiver as a Next.js route handler.
 related:
   - /docs/receiver
   - /docs/local-development
@@ -11,86 +11,52 @@ related:
   - /docs/production
 ---
 
-`VercelReceiver` brings immediate replies, work that finishes after the answer, and previews to Bolt for JavaScript. Build Slack apps that can answer right away, finish after the reply, and be tested in Slack before they go live.
+`VercelReceiver` connects a [Bolt for JavaScript](https://docs.slack.dev/tools/bolt-js/) app to a Vercel Function. Instead of starting an HTTP server, you export a request handler. The receiver lets the function return an acknowledgment to Slack while your listener finishes its work.
 
-These guides cover local development, preview deployments, and production. For listeners, messages, and Block Kit, see the [Slack Bolt for JavaScript documentation](https://docs.slack.dev/tools/bolt-js/).
+Starting a new project? [Run the Next.js starter locally with the Slack CLI](/docs/local-development). To use an existing app, replace its server entry point with the route below.
 
-## Install @vercel/slack-bolt
+## Install the receiver
 
-`@vercel/slack-bolt` requires Node.js 22.19.0 or later and `@slack/bolt` `^4.7.3` or `^5.0.0`.
+Use Node.js 22.19.0 or later and `@slack/bolt` `^4.7.3` or `^5.0.0`. If you use `@vercel/slack-bolt` v1, follow the [v2 migration guide](https://github.com/vercel-labs/slack-bolt/blob/main/packages/slack-bolt/MIGRATION.md).
 
-Install `@slack/bolt` and `@vercel/slack-bolt`:
+Install the v2 release candidate used by the starters:
 
 ```bash
-pnpm add @slack/bolt @vercel/slack-bolt
+pnpm add @vercel/slack-bolt@2.0.0-rc.1
 ```
 
-Expected output confirms both packages in `package.json`:
+## Connect your app to a Next.js route
 
-```text
-dependencies:
-+ @slack/bolt 5.2.0
-+ @vercel/slack-bolt 2.0.0
-```
+For a single workspace, set `SLACK_SIGNING_SECRET` and `SLACK_BOT_TOKEN` in your server environment. The receiver reads the signing secret automatically. Pass the bot token to `App`.
 
-## Handle Slack events in a Next.js route
-
-Before running this route, set both `SLACK_SIGNING_SECRET` and `SLACK_BOT_TOKEN` in your environment, and configure a `/hello` [slash command in your Slack app](https://docs.slack.dev/interactivity/implementing-slash-commands/) pointing to `https://<your_domain>/api/slack/events`.
-
-Create a `VercelReceiver`, pass it to Bolt's `App` with `deferInitialization: true`, and export `POST` from your Next.js App Router route handler. `VercelReceiver` reads `process.env.SLACK_SIGNING_SECRET` by default and Bolt verifies every incoming Slack signature before running `processEvent`.
-
-```typescript title="src/app/api/slack/events/route.ts"
+```typescript title="src/bolt/app.ts"
 import { App } from "@slack/bolt";
 import { VercelReceiver } from "@vercel/slack-bolt";
 
-const receiver = new VercelReceiver();
+export const receiver = new VercelReceiver();
 const app = new App({
   receiver,
   token: process.env.SLACK_BOT_TOKEN,
   deferInitialization: true,
 });
 
-app.command("/hello", async ({ ack, respond }) => {
-  await ack("Working on it...");
-  await respond("Hello from Vercel Functions.");
-});
+// Keep your existing listeners here.
 
 export const { POST } = receiver;
 ```
 
-Slack requires an acknowledgment within 3 seconds of receiving `/hello` at `POST /api/slack/events`. Calling `ack()` sends the HTTP `200` response, and `waitUntil` keeps `processEvent` work alive until `respond()` finishes or the Vercel Function reaches its configured duration limit.
+Remove `app.start()` and export `POST` from your Next.js App Router route. Next.js serves the route at `/api/slack/events`.
 
-## Choose a starter example
+```typescript title="src/app/api/slack/events/route.ts"
+export { POST } from "@/bolt/app";
+```
 
-Each starter is a standalone Next.js App Router project configured for the [Slack CLI](https://docs.slack.dev/tools/slack-cli/) and Vercel deployment.
+Use this path for events, commands, and interactions. Pass the request to the receiver without reading its body so Bolt can verify the signature. For other frameworks or a standalone Vercel Function, use [receiver.fetch](/docs/receiver#request-handlers).
 
-| Starter | Use case | Slash command | Source |
-| --- | --- | --- | --- |
-| Single workspace | One workspace using `SLACK_BOT_TOKEN` and `SLACK_SIGNING_SECRET` | `/bolt` | [examples/nextjs](https://github.com/vercel-labs/slack-bolt/tree/main/examples/nextjs) |
-| Multi-workspace OAuth | Multiple workspaces with encrypted Redis installation storage | `/bolt-oauth` | [examples/nextjs-oauth](https://github.com/vercel-labs/slack-bolt/tree/main/examples/nextjs-oauth) |
-| Preview deployments | OAuth plus Production-to-Preview routing with Vercel Global Config | `/bolt-preview` | [examples/nextjs-preview-deployments](https://github.com/vercel-labs/slack-bolt/tree/main/examples/nextjs-preview-deployments) |
+## Choose where to test the route
 
-## Next steps
-
-<Cards>
-  <Card
-    title="Receiver Reference"
-    description="Inspect VercelReceiverOptions, fetch/POST/GET handlers, waitUntil behavior, and OAuth route wiring."
-    href="/docs/receiver"
-  />
-  <Card
-    title="Local Development"
-    description="Run a Next.js Slack Bolt app locally with the Slack CLI, .slack/hooks.json, and ngrok."
-    href="/docs/local-development"
-  />
-  <Card
-    title="Preview Deployments"
-    description="Route Slack events, interactions, and slash commands from Production to Vercel Preview Deployments."
-    href="/docs/preview-deployments"
-  />
-  <Card
-    title="Production"
-    description="Deploy single-workspace and OAuth apps on Vercel with Deployment Protection and function limits."
-    href="/docs/production"
-  />
-</Cards>
+| Environment | Where Slack sends requests |
+| --- | --- |
+| [Local development](/docs/local-development) | An HTTPS tunnel to your Next.js development server |
+| [Preview Deployments](/docs/preview-deployments) | A stable Production URL that routes selected requests to a Preview Deployment through the starter's proxy |
+| [Production](/docs/production) | Your project's Production domain, with optional OAuth routes for multiple workspaces |

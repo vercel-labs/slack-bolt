@@ -1,190 +1,69 @@
 ---
 title: VercelReceiver reference
 navTitle: Receiver
-description: API reference for VercelReceiver, VercelReceiverOptions, and the fetch, POST, and GET request handlers that serve a Slack Bolt app from Vercel Functions.
+description: Configure VercelReceiver, choose a request handler, and understand which work Vercel Functions track after a response.
 type: reference
-summary: VercelReceiver constructor options, omitted HTTPReceiverOptions, request handlers, OAuth route wiring, request routing, waitUntil tracking, deferred initialization, and the responses VercelReceiver returns itself.
+summary: VercelReceiverOptions, request routing, deferred initialization, and waitUntil behavior in @vercel/slack-bolt.
 related:
-  - /docs/local-development
+  - /docs
   - /docs/production
 ---
 
-`VercelReceiver` is the `@vercel/slack-bolt` receiver that serves a [Slack Bolt for JavaScript](https://docs.slack.dev/tools/bolt-js/) app from Vercel Functions. It extends Bolt's `HTTPReceiver`, accepts Web `Request` objects without starting an HTTP server, and registers `processEvent` work with Vercel's [`waitUntil`](https://vercel.com/docs/functions/functions-api-reference/vercel-functions-package#waituntil) so processing after `ack()` can continue up to the function's duration limit.
+`VercelReceiver` adapts a Web `Request` to Bolt's `HTTPReceiver` and returns a Web `Response`. Your framework owns the public routes, and Vercel manages the server.
 
-Bolt still verifies signatures, parses bodies, sends acknowledgments, and runs your listeners. For those internals, read Slack's [receiver concepts](https://docs.slack.dev/tools/bolt-js/concepts/receiver/).
+## Constructor options
 
-## Create a VercelReceiver and pass it to App
-
-Construct `VercelReceiver` with optional `VercelReceiverOptions`, then pass it to `new App()` as `receiver`. Bolt calls `receiver.init(app)` from the `App` constructor.
-
-```typescript title="src/bolt/app.ts"
-import { App } from "@slack/bolt";
-import { VercelReceiver } from "@vercel/slack-bolt";
-
-export const receiver = new VercelReceiver();
-
-const app = new App({
-  receiver,
-  token: process.env.SLACK_BOT_TOKEN,
-  deferInitialization: true,
-});
-
-app.command("/hello", async ({ ack, respond }) => {
-  await ack();
-  await respond("Hello from Vercel Functions.");
-});
-```
+Pass a `VercelReceiverOptions` object to `new VercelReceiver()` or omit it to read `SLACK_SIGNING_SECRET` from the environment. To use a different variable, pass `signingSecret` explicitly.
 
 ```typescript
-new VercelReceiver(options?: VercelReceiverOptions)
-```
-
-
-## VercelReceiverOptions go on new VercelReceiver()
-
-`VercelReceiverOptions` is Bolt's `HTTPReceiverOptions` with `signingSecret` made optional and four server options removed. Pass receiver options such as `signingSecret`, `processBeforeResponse`, and OAuth settings to `new VercelReceiver()`, not to `new App()`.
-
-| Parameter | Type | Required | Default | Description |
-| --- | --- | --- | --- | --- |
-| `signingSecret` | `string` | Conditional | `process.env.SLACK_SIGNING_SECRET`, or `""` | Slack signing secret Bolt uses to verify signatures. |
-
-Set `SLACK_SIGNING_SECRET` in the environment or pass `signingSecret` before constructing `VercelReceiver`. `VercelReceiver` reads only `SLACK_SIGNING_SECRET` from the environment. Pass every other value explicitly, for example `clientId: process.env.SLACK_CLIENT_ID`.
-
-Every other option, including its default, comes from the `HTTPReceiver` in your installed `@slack/bolt` version. `@vercel/slack-bolt` supports `@slack/bolt` `^4.7.3` and `^5.0.0`, and timers, body limits, and default error handlers can differ between them. Read Slack's [Bolt for JavaScript documentation](https://docs.slack.dev/tools/bolt-js/) for the options your version supports.
-
-## HTTPReceiverOptions that VercelReceiver omits
-
-`VercelReceiverOptions` removes four `HTTPReceiverOptions` because Vercel Functions and your framework own routing and the server.
-
-| Option | What `VercelReceiver` does instead |
-| --- | --- |
-| `port` | Starts no server. Vercel serves the function. `installerOptions.port` has no effect for the same reason. |
-| `endpoints` | Sets Bolt's events endpoint to `/slack/events` and rewrites every `POST` to that path. Your framework's route path decides which URL Slack calls. |
-| `customRoutes` | Leaves non-Slack routes to your framework. Add them as separate route handlers. |
-| `dispatchErrorHandler` | Converts Bolt's unmatched-request error, `HTTPReceiverDeferredRequestError`, into an empty HTTP `404` response. |
-
-## Request handlers accept an unread Web Request
-
-Each handler accepts a Web `Request` with an unread body and returns a `Promise<Response>`. The response resolves when Bolt sends it, which is on `ack()` by default.
-
-| Handler | Type | Description |
-| --- | --- | --- |
-| `receiver.fetch` | `(request: Request) => Promise<Response>` | Handles `POST` Slack requests and `GET` OAuth requests. |
-| `receiver.POST` | `(request: Request) => Promise<Response>` | Same function as `receiver.fetch`. Export it from the route that receives Slack events, slash commands, and interactions. |
-| `receiver.GET` | `(request: Request) => Promise<Response>` | Same function as `receiver.fetch`. Export it from the OAuth install and callback routes. |
-
-The handlers are bound properties, so destructuring keeps them working.
-
-### Handle Slack events in a Next.js App Router route
-
-Export `POST` from the route whose URL you set as the Request URL in your Slack app.
-
-```typescript title="src/app/api/slack/events/route.ts"
-import { receiver } from "@/bolt/app";
-
-export const POST = receiver.POST;
-```
-
-<Callout type="info">
-  `VercelReceiver` treats every `POST` as a Slack request regardless of its path. Export `receiver.POST` only from Slack routes.
-</Callout>
-
-### Route OAuth install and callback requests to receiver.GET
-
-`receiver.GET` serves Bolt's OAuth installer, so the installer paths must match your route paths. Wire the routes in two steps.
-
-1. Set `installerOptions.installPath` and `installerOptions.redirectUriPath` on `new VercelReceiver()` to your route paths, for example `/api/slack/install` and `/api/slack/oauth-redirect`.
-2. Export `receiver.GET` as `GET` from both route files.
-
-```typescript title="src/app/api/slack/install/route.ts"
-import { receiver } from "@/bolt/app";
-
-export const GET = receiver.GET;
-```
-
-For credentials, scopes, and a durable installation store, follow [Wire OAuth routes for multi-workspace apps](/docs/production#wire-oauth-routes-for-multi-workspace-apps) in the Production guide.
-
-### Handle requests in a standalone Vercel Function
-
-Export an object with a `fetch` method as the default export.
-
-```typescript title="api/slack/events.ts"
-import { App } from "@slack/bolt";
 import { VercelReceiver } from "@vercel/slack-bolt";
 
-const receiver = new VercelReceiver();
-const app = new App({
-  receiver,
-  token: process.env.SLACK_BOT_TOKEN,
-  deferInitialization: true,
+const receiver = new VercelReceiver({
+  signingSecret: process.env.MY_APP_SIGNING_SECRET,
 });
+```
 
-app.command("/hello", async ({ ack }) => {
-  await ack("Hello from Vercel Functions.");
-});
+`signingSecret` is the only option the receiver reads from the environment. If neither value exists, it defaults to an empty string. Set a signing secret before serving requests.
+
+`VercelReceiverOptions` accepts [Bolt's HTTP receiver options](https://docs.slack.dev/tools/bolt-js/concepts/receiver/) except for these four:
+
+| Omitted option | How to configure the behavior on Vercel |
+| --- | --- |
+| `port` | Export a handler instead of calling `app.start()` or `receiver.start()`. |
+| `endpoints` | Set the public path in your framework's router. |
+| `customRoutes` | Define non-Slack routes separately in your framework. |
+| `dispatchErrorHandler` | Handle unmatched routes in your framework. The receiver returns an empty `404` for requests Bolt can't route. |
+
+## Request handlers
+
+`POST` and `GET` are aliases for `fetch`. All three have the signature `(request: Request) => Promise<Response>`. The request method determines how the receiver routes the request, regardless of which alias you call.
+
+| Handler | Where to use it |
+| --- | --- |
+| `receiver.POST` | Export from the [Next.js events route](/docs#connect-your-app-to-a-nextjs-route). Every `POST` goes to Bolt's internal `/slack/events` endpoint, regardless of the public path. |
+| `receiver.GET` | Export from both [OAuth routes](/docs/production#wire-oauth-routes-for-multi-workspace-apps). The receiver preserves the path, so it must match the installer configuration. |
+| `receiver.fetch` | Pass the original request from another framework or export the handler from a standalone Vercel Function. |
+
+For a standalone function, export the initialized `receiver` from your app module and import it in the function file:
+
+```typescript title="api/slack/events.ts"
+import { receiver } from "../../src/bolt/app";
 
 export default { fetch: receiver.fetch };
 ```
 
-In other frameworks, return `receiver.fetch(request)` with the original Web `Request`.
+If the request body is locked or already consumed, the handler rejects with `TypeError: Pass the unread request body to VercelReceiver.` Remove calls to `request.json()`, `request.text()`, or `request.body.getReader()` before the handler.
 
-## How VercelReceiver handles each request
+## Deferred initialization
 
-`VercelReceiver` adapts the Web `Request` to a Node.js request, routes it to Bolt by method, and tracks Bolt's event work with `waitUntil`.
+With `deferInitialization: true` on `App`, the receiver calls `app.init()` on the first event. Concurrent requests on the same instance share that call. If initialization fails, the next event retries it.
 
-### POST requests always reach Bolt's events endpoint
+Slack's URL verification doesn't trigger initialization. Test a real command because initialization time counts toward [Slack's acknowledgment deadline](https://docs.slack.dev/tools/bolt-js/concepts/acknowledge).
 
-`VercelReceiver` rewrites the path of every `POST` request to `/slack/events` before Bolt matches it. Bolt matches routes synchronously, so the receiver restores the original `req.url` right after. Hooks such as `customPropertiesExtractor` see the original path and query string, for example `/api/slack/events?team=T1`.
+## Work after the response
 
-### GET requests go to Bolt's OAuth installer
+By default, the receiver returns the response when your listener calls `ack()`. It registers the `app.processEvent()` promise with [waitUntil](https://vercel.com/docs/functions/functions-api-reference/vercel-functions-package#waituntil), so the function can keep running until processing finishes or the [function duration limit](https://vercel.com/docs/functions/configuring-functions/duration) expires.
 
-`VercelReceiver` passes `GET` paths to Bolt unchanged. Bolt serves `installerOptions.installPath` and `installerOptions.redirectUriPath` when its OAuth installer exists.
+Await work that must finish after `ack()`. For example, `await respond(message)` keeps the reply in the tracked promise. Calling `respond(message)` without awaiting or returning it can let the function finish before the reply reaches Slack.
 
-Any other request, including a `GET` to an unmatched path or a `GET` without an OAuth installer, makes Bolt throw `HTTPReceiverDeferredRequestError`. `VercelReceiver` returns an empty HTTP `404` response.
-
-### waitUntil keeps processEvent work running after ack()
-
-`VercelReceiver` passes the promise from each `app.processEvent()` call to `waitUntil`. The Vercel Function stays alive until that promise settles, up to the function's duration limit. `waitUntil` tracks `processEvent` as a whole, not individual listeners, so work a listener starts without awaiting isn't tracked.
-
-The receiver installs this wrapper on an object that inherits from your `App`, so your `App` instance is unchanged.
-
-When you set `processEventErrorHandler`, `VercelReceiver` also tracks it with `waitUntil`, because Bolt runs it after `processEvent` has already rejected. If your handler throws, the receiver logs `Slack error handler failed` and completes the response.
-
-- **Headers already sent:** The receiver ends the response if it is still open and keeps the status your handler wrote, for example `503`.
-- **No headers sent:** The receiver falls back to Bolt's `defaultProcessEventErrorHandler`.
-
-### deferInitialization shares one app.init() across requests
-
-With `deferInitialization: true` on `App`, `VercelReceiver` calls `app.init()` on the first event. Concurrent requests wait for the same `app.init()` call.
-
-If `app.init()` rejects, each waiting request goes to `processEventErrorHandler`, and the next event retries initialization. After a successful `app.init()`, later events on the same instance skip initialization.
-
-Two side effects follow from where initialization runs.
-
-- **URL verification:** Slack's `url_verification` request doesn't initialize a deferred app. Test a real command or event after you set the Request URL.
-- **Acknowledgment deadline:** Deferred initialization runs before your listener calls `ack()`, so a slow `app.init()` counts against Slack's 3-second acknowledgment deadline.
-
-### The request body must be unread
-
-`VercelReceiver` reads the raw body itself so Bolt can verify the signature. `receiver.fetch` throws `TypeError("Pass the unread request body to VercelReceiver.")` in each of these cases.
-
-- `request.bodyUsed` is `true`.
-- `request.body` is locked by a reader.
-- The underlying Node.js request stream has already been read.
-
-Pass the original request to the handler. Middleware or route code that calls `request.text()`, `request.json()`, or `request.body.getReader()` first triggers the error.
-
-### Don't call start() or stop() on Vercel
-
-`VercelReceiver` inherits `start()` and `stop()` from `HTTPReceiver`, and `start()` starts a Node.js HTTP server. Don't call `receiver.start()`, `receiver.stop()`, `app.start()`, or `app.stop()` in a Vercel Function. Vercel manages the server, and the request handlers serve each request.
-
-## Responses VercelReceiver returns itself
-
-`VercelReceiver` produces these results directly (the `TypeError` happens before Bolt reads the body, and the `404` follows Bolt's unmatched routing attempt).
-
-| Condition | Result |
-| --- | --- |
-| Request body already read or locked | `receiver.fetch` rejects with `TypeError` |
-| `GET` or other non-`POST` request that Bolt doesn't route | Empty HTTP `404` response |
-
-Bolt returns every other error and timeout response, including signature failures, oversized bodies, and missed `ack()` calls. Those responses depend on your `@slack/bolt` version, so read Slack's [Bolt for JavaScript documentation](https://docs.slack.dev/tools/bolt-js/) for them.
+The receiver tracks a custom `processEventErrorHandler` separately. If that handler throws, the receiver logs `Slack error handler failed`. It closes an open response if headers went out, or calls Bolt's default error handler otherwise.
