@@ -17,8 +17,3 @@ Install the exact version from the workflow summary to test it. Older timestampe
 Review the version and changelog in `changeset-release/main`. If the receiver changed since the last RC, test another candidate. You can preview the stable build with a `stable` dry run.
 
 **Merging the version PR triggers publication.** GitHub Actions tests the packed tarball, publishes it to `latest` if the checks pass, then creates the GitHub release. No second dispatch is required.
-
-For the v2 launch:
-
-- Before merging the version PR, remove the prerelease notice from the package README and restore the stable install commands there and in `MIGRATION.md`.
-- After `npm view @vercel/slack-bolt dist-tags --json` confirms `latest` is `2.0.0`, replace the examples’ pinned release candidate with `latest` and remove the root and example prerelease notices.

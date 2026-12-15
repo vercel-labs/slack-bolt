@@ -9,7 +9,7 @@ Run [Slack Bolt for JavaScript](https://docs.slack.dev/tools/bolt-js/) on Vercel
 
 ## Getting started
 
-v2 is a prerelease. Read the [`@vercel/slack-bolt` documentation](./packages/slack-bolt) to install and configure `VercelReceiver`. For stable v1 docs, use the [v1.7.9 tag](https://github.com/vercel-labs/slack-bolt/tree/%40vercel%2Fslack-bolt%401.7.9/packages/slack-bolt). If you’re using v1, follow the [v2 migration guide](./packages/slack-bolt/MIGRATION.md).
+Read the [`@vercel/slack-bolt` documentation](./packages/slack-bolt) to install and configure `VercelReceiver`. If you’re upgrading from v1, follow the [v2 migration guide](./packages/slack-bolt/MIGRATION.md). For v1 docs, use the [v1.7.9 tag](https://github.com/vercel-labs/slack-bolt/tree/%40vercel%2Fslack-bolt%401.7.9/packages/slack-bolt).
 
 Slack’s guides for Bolt for JavaScript:
 

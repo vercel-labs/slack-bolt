@@ -17,7 +17,7 @@
     "@upstash/redis": "^1.41.1",
     "@vercel/global-config": "^1.5.1",
     "@vercel/oidc": "^6.0.0",
-    "@vercel/slack-bolt": "2.0.0-rc.1",
+    "@vercel/slack-bolt": "latest",
     "next": "16.5.1",
     "react": "19.3.1",
     "react-dom": "19.3.1"

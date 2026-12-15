@@ -4,8 +4,6 @@
 
 Install one Slack app in multiple workspaces. Use [Next.js Proxy](./src/proxy.ts) and [Vercel Global Config](https://vercel.com/docs/global-config) to route Events API callbacks, interactions, and slash commands to a preview by workspace or user. Switch deployments without changing Slack’s URLs or reinstalling the app.
 
-This example uses `@vercel/slack-bolt@2.0.0-rc.1`, a prerelease of v2.
-
 ## Configure Slack and Redis
 
 The [Slack CLI](#slack-cli) can create your local app. For Vercel or manual setup:

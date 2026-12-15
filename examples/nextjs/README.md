@@ -4,8 +4,6 @@
 
 Run a Slack app in one workspace with a bot token and signing secret. The [Next.js route](./src/app/api/slack/events/route.ts) exports `POST` from the [Bolt app](./src/bolt/app.ts). `VercelReceiver` verifies Slack requests and uses `waitUntil` to keep listeners running after `ack()`.
 
-This example uses `@vercel/slack-bolt@2.0.0-rc.1`, a prerelease of v2.
-
 ## Create a Slack app
 
 The [Slack CLI](#slack-cli) can create your local app. For Vercel or manual setup:
