@@ -1,0 +1,59 @@
+---
+title: Overview
+description: Add a slash command to a Vercel Function and send a follow-up message in Slack.
+type: overview
+summary: Install @vercel/slack-bolt v2, configure a bot for one workspace, and handle /hello on a public HTTPS route.
+related:
+  - /docs/quickstart
+  - /docs/local-development
+  - /docs/preview-deployments
+  - /docs/api-reference
+---
+
+VercelReceiver connects your [Slack Bolt](https://docs.slack.dev/tools/bolt-js/) app to a Vercel Function. Your listeners can acknowledge a command immediately and keep working after Slack receives the response.
+
+This example adds a slash command to an existing project. For a new project, start with the [quickstart](/docs/quickstart).
+
+## Install the receiver
+
+Use Node.js 22.19.0 or later. Install both packages:
+
+```bash
+pnpm add @slack/bolt @vercel/slack-bolt
+```
+
+If you’re upgrading from v1, follow the [v2 migration guide](https://github.com/vercel-labs/slack-bolt/blob/main/packages/slack-bolt/MIGRATION.md).
+
+## Configure your Slack app
+
+This example uses one workspace. For multiple workspaces, use the [OAuth installer](/docs/api-reference#oauth-options) instead.
+
+1. [Create a Slack app](https://api.slack.com/apps/new) or open an existing one.
+2. Under **OAuth & Permissions**, add `commands` to **Bot Token Scopes**.
+3. Install or reinstall the app in your workspace.
+
+Set these server-side environment variables before you start the app:
+
+| Variable | Where to find it in Slack |
+| --- | --- |
+| `SLACK_SIGNING_SECRET` | **Basic Information** → **App Credentials** → **Signing Secret** |
+| `SLACK_BOT_TOKEN` | **OAuth & Permissions** → **Bot User OAuth Token** |
+
+## Handle a slash command
+
+Choose your framework and add a POST route at `/api/slack/events`. Pass the request to the receiver before any middleware reads the body. Your framework runs the server, so don’t call `app.start()`.
+
+<FrameworkExamples className="not-prose my-6" />
+
+Slack gives you [three seconds to acknowledge a command](https://docs.slack.dev/tools/bolt-js/concepts/acknowledge/). Here, `ack()` confirms receipt and `respond()` sends the follow-up message.
+
+Use `await` for work after the acknowledgment. The receiver uses [waitUntil](https://vercel.com/docs/functions/functions-api-reference/vercel-functions-package#waituntil) to keep the listener running until it finishes or the function reaches its [duration limit](https://vercel.com/docs/functions/configuring-functions/duration).
+
+[Test the command locally](/docs/local-development) with a separate Slack app, or deploy it to Vercel.
+
+## Deploy to Production
+
+1. Add both [environment variables](https://vercel.com/docs/environment-variables) to your Vercel project for Production, then [deploy your project](https://vercel.com/docs/deployments).
+2. In Slack, open **Slash Commands** and click **Create New Command**. Enter `/hello` and a short description.
+3. Set **Request URL** to your Production domain followed by the route path, for example `https://example.com/api/slack/events`. Slack must be able to reach it without signing in. Save the command.
+4. Run `/hello` in Slack. Expect “Working on it…” followed by “Hello from Vercel Functions.”

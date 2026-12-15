@@ -1,0 +1,75 @@
+---
+title: Local development
+navTitle: Local Development
+description: Forward Slack requests to your development server without changing your Production app.
+type: guide
+summary: Start an HTTP server, expose the Slack route through a tunnel, and test a listener. Optionally start the server with the Slack CLI.
+related:
+  - /docs
+  - /docs/quickstart
+  - /docs/preview-deployments
+---
+
+Slack can’t reach your computer directly. A tunnel gives your local server a public HTTPS URL. Use a separate Slack app for testing so your Production app keeps receiving requests.
+
+## Connect Slack
+
+These steps work with any framework that serves a [Slack HTTP route](/docs#handle-a-slash-command). If you don’t have a project yet, follow the [quickstart](/docs/quickstart).
+
+### 1. Start your server
+
+Set the test app’s [signing secret and bot token](/docs#configure-your-slack-app) in your local environment. Start your development server as usual and note the port it prints. Your framework runs the server, so don’t call `app.start()`.
+
+### 2. Open an HTTPS tunnel
+
+In another terminal, start [ngrok](https://ngrok.com/docs/start). Replace 3000 with your server’s port:
+
+```bash
+ngrok http 3000
+```
+
+Append your Slack route to the HTTPS URL ngrok prints. For example:
+
+```text
+https://example.ngrok.app/api/slack/events
+```
+
+### 3. Set the Request URLs
+
+In your test app’s Slack settings, paste the full URL into **Request URL** for each feature you use:
+
+- **Slash Commands**: Create or edit each command.
+- **Event Subscriptions**: Enable events and wait for Slack to verify the URL.
+- **Interactivity & Shortcuts**: Enable interactivity to receive button clicks and other actions.
+
+If you use a local [app manifest](https://docs.slack.dev/app-manifests/configuring-apps-with-app-manifests/), update the URLs there instead and [sync the manifest](https://docs.slack.dev/tools/slack-cli/reference/commands/slack_manifest_sync/). Update the same fields whenever the tunnel URL changes.
+
+### 4. Test a listener
+
+Run a command you registered in both Slack and Bolt. For the [overview example](/docs#handle-a-slash-command), run `/hello`. Expect “Working on it…” followed by “Hello from Vercel Functions.”
+
+If Slack verifies the URL but the command fails, check the command’s own URL and your bot token. Slack’s URL check doesn’t run your listener.
+
+## Use the Slack CLI
+
+The [Slack CLI](https://docs.slack.dev/tools/slack-cli/reference/commands/slack_run/) can start your server and supply the bot token. You still need the signing secret and a tunnel because VercelReceiver uses HTTP, not Socket Mode.
+
+[Sign in to the Slack CLI](https://docs.slack.dev/tools/slack-cli/guides/authorizing-the-slack-cli/). If your project doesn’t have a `.slack` directory, run `slack init`. Install the CLI hooks and link your test app:
+
+```bash
+npm install --save-dev @slack/cli-hooks
+slack app link --environment local
+```
+
+Set the [start hook](https://docs.slack.dev/tools/slack-cli/reference/hooks/) to the command that runs your HTTP server. For a project with a dev script:
+
+```json title=".slack/hooks.json"
+{
+  "hooks": {
+    "get-hooks": "npx -q --no-install -p @slack/cli-hooks slack-cli-get-hooks",
+    "start": "npm run dev"
+  }
+}
+```
+
+Stop any server already using the port, then run `slack run` from your project directory. If the CLI asks which manifest to use, choose the one with your [tunnel URLs](#set-the-request-urls).

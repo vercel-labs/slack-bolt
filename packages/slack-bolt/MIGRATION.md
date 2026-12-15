@@ -93,7 +93,7 @@ V2 no longer creates or deletes Slack apps per branch. Don’t run v1’s `--cle
 1. Check Slack apps and Vercel branch overrides separately. An app can remain after v1 removes its `SLACK_APP_ID`. Confirm the URLs of the app you’ll keep and replace stale overrides.
 2. After [verification](#verify-the-upgrade), retire only unused branch apps, installations and overrides. Revoke only unused tokens and protection bypasses dedicated to the old build.
 
-The [Next.js preview deployments example](../../examples/nextjs-preview-deployments) keeps OAuth install, redirect and event requests on Production. Its proxy verifies signatures and routes `/bolt-preview` and `block_actions` to trusted previews through Global Config. Leave `slackPreviews` empty to keep everyone on Production, and restrict config writes to trusted operators.
+The [Next.js preview deployments example](../../examples/nextjs-preview-deployments) keeps OAuth, URL verification, `app_uninstalled`, and `tokens_revoked` on Production. Its proxy verifies signatures and routes eligible Events API callbacks, slash commands, and interactions to trusted previews by workspace or user. Set `slackPreviews` to `{}` in Global Config to keep everyone on Production. Restrict config writes to trusted operators.
 
 ## Update custom receiver options
 

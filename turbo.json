@@ -178,6 +178,35 @@
       "dependsOn": ["@vercel/slack-bolt#build"],
       "inputs": ["$TURBO_DEFAULT$", "!*.md"],
       "tags": ["ci"]
+    },
+    "docs#build": {
+      "dependsOn": ["^build"],
+      "outputs": [".next/**", "!.next/cache/**", "!.next/dev/**"],
+      "env": [
+        "GITHUB_TOKEN",
+        "NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL",
+        "VERCEL_ENV"
+      ],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        ".env",
+        ".env.local",
+        ".env.production",
+        ".env.production.local",
+        "$TURBO_ROOT$/packages/slack-bolt/CHANGELOG.md"
+      ],
+      "tags": ["ci"]
+    },
+    "docs#test": {
+      "description": "Check the docs against the examples they describe",
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "!*.md",
+        "$TURBO_ROOT$/examples/nextjs/manifest.json",
+        "$TURBO_ROOT$/examples/nextjs/.slack/hooks.json",
+        "$TURBO_ROOT$/examples/nextjs-preview-deployments/src/routing.ts"
+      ],
+      "tags": ["ci"]
     }
   }
 }

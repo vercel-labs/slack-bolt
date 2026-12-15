@@ -1,0 +1,94 @@
+---
+title: API reference
+navTitle: API Reference
+description: Request handlers, constructor options, OAuth paths, and error responses for VercelReceiver.
+type: reference
+summary: How @vercel/slack-bolt v2 adapts Web requests to Bolt’s HTTPReceiver and tracks listener work after acknowledgment.
+related:
+  - /docs
+  - /docs/local-development
+---
+
+VercelReceiver adapts Slack Bolt’s HTTP receiver to Vercel Functions. Version 2 requires Node.js 22.19.0 or later and Bolt `^4.7.3` or `^5.0.0`.
+
+## Constructor
+
+Create one receiver per [Bolt app](/docs#handle-a-slash-command). By default, it reads the signing secret from `SLACK_SIGNING_SECRET`.
+
+```typescript
+import { VercelReceiver } from "@vercel/slack-bolt";
+
+const receiver = new VercelReceiver();
+```
+
+## Request handlers
+
+All three handlers accept a Web `Request` and return a `Promise<Response>`. GET and POST are aliases for fetch. The request’s HTTP method determines which route runs.
+
+| Handler | Use |
+| --- | --- |
+| `receiver.POST` | Events, slash commands, and interactions. Every POST goes to Bolt regardless of path, so expose this handler only on Slack routes. |
+| `receiver.GET` | OAuth installation and callback requests. The path must match the configured installer path exactly. |
+| `receiver.fetch(request)` | Either method, including in a standalone Vercel Function. |
+
+If you see “Pass the unread request body to VercelReceiver,” move the Slack route before any middleware that reads or locks the body.
+
+## Receiver options
+
+Pass these options to the receiver, not the Bolt app. The package exports the `VercelReceiverOptions` type.
+
+| Option | Behavior |
+| --- | --- |
+| `signingSecret` | Defaults to `process.env.SLACK_SIGNING_SECRET`. Required when signature verification is on. |
+| `signatureVerification` | On by default. Bolt checks Slack’s signature before processing a request. |
+| `processBeforeResponse` | Off by default. Enable it to wait for listeners to finish before sending the acknowledgment. |
+| `bodyLimit` | Maximum body size in bytes or a string such as `"1mb"`. Support depends on your Bolt version. Bolt 5.2.0 defaults to 4 MiB. |
+| `customPropertiesExtractor` | Synchronous function that reads the buffered Node.js request and returns properties for the listener’s `context`. |
+| `logger` | Logger for receiver diagnostics. |
+| `logLevel` | Minimum level for Bolt’s built-in logger. |
+
+Your framework manages the server and routes, so the receiver omits four Bolt options: port, endpoints, customRoutes, and dispatchErrorHandler.
+
+## Initialization and acknowledgment
+
+With `deferInitialization: true` on the Bolt app, the receiver calls `app.init()` on the first event, command, or interaction. Concurrent requests share that work. If it fails, the next request retries.
+
+In the [single-workspace example](/docs#handle-a-slash-command), Bolt checks the bot token during initialization. If a command arrives first, that check counts toward Slack’s three-second deadline. Slack’s URL check skips initialization.
+
+Bolt automatically acknowledges ordinary Events API callbacks. For commands and interactive actions, call `await ack()` in the listener. The receiver uses [waitUntil](https://vercel.com/docs/functions/functions-api-reference/vercel-functions-package#waituntil) to track the listener’s promise. If you don’t await a follow-up message, the function can stop before Slack receives it.
+
+## Timeouts and errors
+
+Bolt’s acknowledgment timer includes deferred initialization. Changing the timer doesn’t extend Slack’s deadline or the [Vercel Function’s duration limit](https://vercel.com/docs/functions/configuring-functions/duration).
+
+| Option | Behavior |
+| --- | --- |
+| `unhandledRequestTimeoutMillis` | Defaults to 3001 ms. Bolt uses a separate, fixed 5001 ms timer for `function_executed` events. |
+| `unhandledRequestHandler` | Runs when the acknowledgment timer expires. By default, Bolt logs an error and returns an empty 404 if the response hasn’t started. |
+| `processEventErrorHandler` | Handles `app.processEvent()` failures. The receiver tracks this asynchronous handler separately with `waitUntil`. |
+
+If the event error handler throws, the receiver logs “Slack error handler failed” and ends any partially written response. If the response hasn’t started, Bolt’s default handler takes over.
+
+| Status | Possible cause |
+| --- | --- |
+| 400 | Bolt couldn’t parse the request body. |
+| 401 | Signature verification or authorization failed. |
+| 404 | No matching route, no configured OAuth installer for a GET, or a missed acknowledgment. |
+| 413 | The request exceeded Bolt’s body limit. |
+| 500 | Bolt encountered an error before acknowledging the request. |
+
+## OAuth options
+
+For [multi-workspace apps](https://github.com/vercel-labs/slack-bolt/tree/main/examples/nextjs-oauth), configure Bolt’s [OAuth installer](https://docs.slack.dev/tools/bolt-js/concepts/authenticating-oauth/) on the receiver. Pass OAuth credentials explicitly. Only the signing secret loads automatically.
+
+| Option | Behavior |
+| --- | --- |
+| `clientId`, `clientSecret` | Identify the Slack app and authenticate the authorization code exchange. |
+| `stateSecret` | Signs the OAuth `state` parameter with Bolt’s default state store. For a custom store, use `installerOptions.stateStore`. |
+| `scopes` | Bot permissions to request during installation, such as `["commands"]`. |
+| `installationStore` | Stores and retrieves each workspace’s installation and tokens. Use persistent storage across function instances. |
+| `installerOptions.installPath` | Starts installation. Defaults to `/slack/install`. |
+| `installerOptions.redirectUriPath` | Handles the callback. Defaults to `/slack/oauth_redirect`. |
+| `redirectUri` | Optional callback URL. Its path must match an explicitly configured `installerOptions.redirectUriPath`. |
+
+Route both GET requests to the same receiver. Start installation on the callback’s HTTPS host so the browser sends the state cookie. Preserve the query string when you pass the callback request to Bolt.

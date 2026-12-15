@@ -1,0 +1,76 @@
+---
+title: Quickstart
+description: Create a Slack app with the Next.js starter and test a slash command and button in your workspace.
+type: guide
+summary: Use the Slack CLI and ngrok to run the Next.js starter, then try /bolt in Slack.
+related:
+  - /docs
+  - /docs/local-development
+  - /docs/preview-deployments
+---
+
+Run the [Next.js starter](https://github.com/vercel-labs/slack-bolt/tree/main/examples/nextjs) on your computer and try `/bolt` in Slack. The app replies immediately, then sends a button 10 seconds later.
+
+You’ll need:
+
+- Node.js 22.19.0 or later
+- The [Slack CLI](https://docs.slack.dev/tools/slack-cli/) and [ngrok](https://ngrok.com/docs/start)
+- A test workspace where you can install Slack apps
+
+## 1. Create a project
+
+[Sign in to your test workspace](https://docs.slack.dev/tools/slack-cli/guides/authorizing-the-slack-cli/), create the starter, and set up its environment file:
+
+```bash
+slack login
+slack create my-slack-app -t vercel-labs/slack-bolt \
+  --subdir examples/nextjs
+cd my-slack-app
+slack env init
+```
+
+## 2. Start a tunnel
+
+Slack needs a public HTTPS URL. In a second terminal, start ngrok to forward requests to the Next.js server on port 3000:
+
+```bash
+ngrok http 3000
+```
+
+Leave the tunnel running and copy the HTTPS URL ngrok prints.
+
+## 3. Update the Slack URLs
+
+Open [manifest.json](https://github.com/vercel-labs/slack-bolt/blob/main/examples/nextjs/manifest.json) in your project. This file tells Slack where to send commands, app mentions, and button clicks.
+
+Replace all three occurrences of `https://example.com` with your ngrok URL. Keep `/api/slack/events` at the end of each URL.
+
+## 4. Start the app
+
+In the first terminal, run this command and select your test workspace:
+
+```bash
+slack run
+```
+
+Choose the local manifest if the CLI asks which version to apply. The CLI starts the development server and supplies the bot token. Leave `SLACK_BOT_TOKEN` blank in the environment file.
+
+## 5. Set the signing secret
+
+In another terminal, run `slack app settings` from the project directory. Open **Basic Information** → **App Credentials**. Copy the **Signing Secret** into `.env`:
+
+```bash title=".env"
+SLACK_SIGNING_SECRET=your_signing_secret_here
+```
+
+Stop the app in the first terminal and run `slack run` again to load the secret. Leave ngrok running.
+
+## 6. Test in Slack
+
+Run `/bolt` in Slack. You should see “I’ll send you a button in 10 seconds.” Click **Got it** when the button appears. The message should change to “Thanks for confirming!”
+
+If the tunnel URL changes, [update all three URLs](#update-the-slack-urls) and restart the app.
+
+## Deploy the starter
+
+Use a separate Slack app for Production. Follow the [starter’s deployment instructions](https://github.com/vercel-labs/slack-bolt/tree/main/examples/nextjs#deploy-to-vercel) to replace the tunnel URLs with your Production domain.

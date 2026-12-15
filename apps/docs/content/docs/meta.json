@@ -1,0 +1,12 @@
+{
+  "title": "VercelReceiver",
+  "description": "Connect a Slack app to Vercel Functions, test it locally, and route selected requests to a Preview Deployment.",
+  "root": true,
+  "pages": [
+    "index",
+    "quickstart",
+    "local-development",
+    "preview-deployments",
+    "api-reference"
+  ]
+}

@@ -1,9 +1,12 @@
 packages:
   - packages/*
   - examples/*
-# Use the local receiver when running examples in this workspace.
+  - apps/*
 overrides:
+  # Use the local receiver when running examples in this workspace.
   "@vercel/slack-bolt": "workspace:*"
+  # Replace the older zod pinned by @vercel/cli-config, which Socket flags.
+  "zod@>=4.0.0 <4.6.6": "^4.6.7"
 catalog:
   "@types/node": 26.6.12
   oxfmt: 0.82.0
@@ -12,3 +15,6 @@ catalog:
 allowBuilds:
   esbuild: true
   sharp: true
+# Remove once this release is older than pnpm's minimum release age.
+minimumReleaseAgeExclude:
+  - "@vercel/geistdocs@3.1.14"

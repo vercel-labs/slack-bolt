@@ -73,7 +73,8 @@ jobs:
         with:
           node-version: 24
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - run: pnpm install --frozen-lockfile
+      # Changesets only needs the root tooling.
+      - run: pnpm install --frozen-lockfile --filter slack-bolt
       - uses: changesets/action@a45c4d594aa4e2c509dc14a9f2b3b67ba3780d0d # v1.9.0
         with:
           commit: "chore: update package versions"

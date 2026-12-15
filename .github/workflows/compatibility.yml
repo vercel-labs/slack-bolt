@@ -44,7 +44,8 @@ jobs:
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           cache: true
-      - run: pnpm install --frozen-lockfile
+      # Install the root tooling and the receiver, not the docs or examples.
+      - run: pnpm install --frozen-lockfile --filter slack-bolt --filter @vercel/slack-bolt
       - name: Apply pending changesets without committing
         if: inputs.snapshot != ''
         env:
