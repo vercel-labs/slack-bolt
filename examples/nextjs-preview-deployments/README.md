@@ -88,11 +88,11 @@ Production receives Slack’s HTTP requests, verifies signed deliveries before l
 | [Events API callbacks](https://docs.slack.dev/apis/events-api), including messages, edits and deletes, reactions, app mentions, user and file changes, and AI assistant threads | The workspace Bolt authorizes for, and the acting user from `event.user` (string or `.id`), `event.user_id`, `event.message.edited.user` or `event.message.user`, `event.previous_message.user`, or `event.assistant_thread.user_id`. The router doesn’t substitute the installer or the author of a reacted-to message. |
 | [Interactions](https://docs.slack.dev/reference/interaction-payloads), including Block Kit actions, shortcuts, modal submissions and closes, and external select options | Installation workspace and acting user. If you use an Options Load URL, point it at the same Production `/api/slack/events` endpoint. |
 | Slash commands | `team_id` and `user_id` from the command. |
-| Events and interactions with a workspace but no user, and `app_rate_limited` notices | Workspace `default` only. |
+| Events and interactions with a workspace but no user | Workspace `default` only. |
 
 URL verification, the Slack SSL check, `app_uninstalled`, and `tokens_revoked` stay on Production. The example’s `app_uninstalled` listener deletes the workspace installation. Requests without a workspace route also stay on Production; this example supports workspace installs, not org-wide installs.
 
-The example acknowledges `app_rate_limited` on the selected deployment without passing it to an event listener. Routing doesn’t add Slack scopes, event subscriptions, or Bolt listeners. The sample manifest only subscribes to `app_uninstalled`. To test another event or interaction, configure it in your Slack app and register a matching listener in your preview.
+Routing doesn’t add Slack scopes, event subscriptions, or Bolt listeners. The sample manifest only subscribes to `app_uninstalled`. To test another event or interaction, configure it in your Slack app and register a matching listener in your preview.
 
 If you installed your local test app manually, link it with `slack app link --environment local`. Review later manifest changes with `slack manifest diff` before running `slack manifest sync`.
 

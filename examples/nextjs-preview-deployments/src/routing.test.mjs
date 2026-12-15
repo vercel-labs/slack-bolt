@@ -163,10 +163,6 @@ test("routes deliveries without a user by workspace, not by installer", () => {
     workspace,
   );
   assert.deepEqual(
-    json({ type: "app_rate_limited", team_id: "T123" }),
-    workspace,
-  );
-  assert.deepEqual(
     interaction({ type: "future_interaction", team: { id: "T123" } }),
     workspace,
   );
