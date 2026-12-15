@@ -1,23 +1,16 @@
+import DynamicLink from "fumadocs-core/dynamic-link";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
-
-const PREVIEW_EXAMPLE =
-  "https://github.com/vercel-labs/slack-bolt/tree/main/examples/nextjs-preview-deployments";
-
-const shipped = [
-  ["Onboarding fix", "#482"],
-  ["New billing page", "#479"],
-  ["Faster docs search", "#475"],
-] as const;
 
 export const Previews = () => (
   <div className="grid gap-10 py-12 sm:gap-12 sm:py-16">
     <div className="grid max-w-3xl gap-3 text-balance">
       <h2 className="text-heading-20 text-balance sm:text-heading-24 md:text-heading-32 lg:text-heading-40">
-        Preview Deployments with Slack Apps
+        Test changes in Slack
       </h2>
       <p className="text-copy-18 text-gray-900">
-        Every push gets a Preview Deployment. Now that includes Slack apps.
+        Use a proxy to send your Slack requests to a Preview Deployment while
+        your teammates stay on Production.
       </p>
     </div>
     <div
@@ -31,41 +24,40 @@ export const Previews = () => (
     >
       <div className="relative mx-auto max-w-[1080px]">
         <div className="relative z-0 w-full sm:w-[72%] lg:w-[58%]">
-          <ProductionWindow />
+          <DeploymentWindow />
         </div>
         <div className="relative z-10 -mt-16 ml-[18%] w-[82%] sm:ml-[32%] sm:w-[68%] lg:ml-[40%] lg:w-[60%]">
-          <PreviewWindow />
+          <DeploymentWindow preview />
         </div>
       </div>
     </div>
     <div className="grid gap-x-8 gap-y-3 md:grid-cols-3 lg:gap-x-10">
       <PreviewPoint
-        body="Every pull request gets its own deployment, ready to test as soon as it builds."
-        title="Push to preview."
+        body="Push a feature branch and copy the preview hostname."
+        title="Create a preview."
       >
         <CommentCard />
       </PreviewPoint>
       <PreviewPoint
-        body="Send one teammate or a whole workspace to the preview. Everyone else stays on Production."
-        title="Choose who sees it."
+        body="Add a user or workspace ID to Global Config."
+        title="Choose who tests it."
       >
         <AudienceCard />
       </PreviewPoint>
       <PreviewPoint
-        body="Slack keeps the same URL for all events. Vercel routes to the right deployment."
-        title="No Manifest Updates."
+        body="The proxy forwards matching requests from Production."
+        title="Keep your Slack URLs."
       >
         <InstallCard />
       </PreviewPoint>
     </div>
-    <a
+    <DynamicLink
       className="w-fit font-medium text-gray-1000 text-sm underline-offset-4 hover:underline"
-      href={PREVIEW_EXAMPLE}
-      rel="noreferrer"
-      target="_blank"
+      href="/docs/preview-deployments"
+      prefetch={true}
     >
-      Explore the preview example →
-    </a>
+      Set up preview routing →
+    </DynamicLink>
   </div>
 );
 
@@ -118,7 +110,7 @@ function CommentCard() {
           </thead>
           <tbody>
             <tr>
-              <td className="px-3 py-2.5 font-mono text-gray-1000">shipbot</td>
+              <td className="px-3 py-2.5 font-mono text-gray-1000">my-bot</td>
               <td className="px-3 py-2.5">
                 <span className="inline-flex items-center gap-1.5 text-gray-1000">
                   <span className="size-1.5 rounded-full bg-[#3dd68c]" />
@@ -204,7 +196,7 @@ function InstallCard() {
         </span>
       </div>
       <p className="mt-2 rounded-md border border-gray-alpha-400 bg-background-200 px-2.5 py-2 font-mono text-[12px] text-gray-1000 leading-5 [overflow-wrap:anywhere]">
-        shipbot.vercel.app/api/slack/events
+        https://my-bot.vercel.app/api/slack/events
       </p>
     </div>
   );
@@ -225,89 +217,39 @@ function VerifiedIcon() {
   );
 }
 
-function ProductionWindow() {
+function DeploymentWindow({ preview = false }: { preview?: boolean }) {
+  const environment = preview ? "preview" : "production";
+  const hash = preview ? "a1b2c3d4e" : "p0r0o0d0a";
+
   return (
-    <Window>
-      <div className="flex flex-wrap items-center gap-2 text-[13px]">
+    <Window active={preview}>
+      <div className="flex items-center gap-2 text-[13px]">
         <ChannelName />
-        <Pill>Production</Pill>
-        <span className="flex items-center gap-1 text-white/55">
-          <PeopleIcon />
-          Everyone else
-        </span>
+        <Pill active={preview}>{preview ? "Preview" : "Production"}</Pill>
       </div>
       <Message
         avatar={<span className="size-7 rounded-full bg-[#6b6b6b]" />}
-        name="Sam"
+        name="You"
         time="11:04 AM"
       >
-        <Mention />
+        <span className="text-[#8cbeff]">/bolt-preview</span>
       </Message>
-      <BotMessage time="11:04 AM">
-        <p className="text-[13px] text-white/85 leading-5">
-          Shipped today: onboarding fix (#482), new billing page (#479), faster
-          docs search (#475).
-        </p>
-      </BotMessage>
-      <Composer />
-    </Window>
-  );
-}
-
-function PreviewWindow() {
-  return (
-    <Window active>
-      <div className="flex items-center justify-between gap-3 text-[13px]">
-        <span className="flex items-center gap-2">
-          <ChannelName />
-          <Pill active>Preview</Pill>
-        </span>
-        <span className="flex items-center gap-1.5 font-medium">
-          <span className="size-4 rounded-full bg-[radial-gradient(circle_at_30%_30%,#7ec8ff,#1d4ed8)]" />
-          You
-        </span>
-      </div>
-      <Message
-        avatar={
-          <span className="size-7 rounded-full bg-[radial-gradient(circle_at_30%_30%,#7ec8ff,#1d4ed8)]" />
-        }
-        name="You"
-        time="11:05 AM"
-      >
-        <Mention />
-      </Message>
-      <BotMessage time="11:05 AM">
-        <div className="overflow-hidden rounded-lg border border-white/10">
-          <div className="flex items-center justify-between px-3 py-2">
-            <span className="flex items-center gap-2 font-medium text-[13px]">
-              <CheckIcon />
-              Shipped Today
-            </span>
-            <span className="text-[13px] text-white/45">3</span>
+      <BotMessage time={preview ? "11:05 AM" : "11:04 AM"}>
+        <div className="flex flex-wrap items-center justify-between gap-3 text-[13px] text-white/85">
+          <div className="min-w-0 [overflow-wrap:anywhere]">
+            <p>
+              <strong>{environment}</strong> · my-bot-{hash}-my-team.vercel.app
+            </p>
+            <p>Workspace ID: T123</p>
+            <p>User ID: U123</p>
+            <p>Last checked: {preview ? "11:05:12" : "11:04:32"} AM</p>
           </div>
-          {shipped.map(([label, id]) => (
-            <div
-              className="flex items-center justify-between gap-3 border-white/10 border-t px-3 py-2 text-[13px]"
-              key={id}
-            >
-              <span className="flex min-w-0 items-center gap-2">
-                <span className="size-1.5 shrink-0 rounded-full bg-[#2dd4bf]" />
-                <span className="truncate">{label}</span>
-              </span>
-              <span className="shrink-0 text-white/40">{id}</span>
-            </div>
-          ))}
-          <div className="flex gap-2 border-white/10 border-t px-3 py-2.5">
-            <span className="rounded-md bg-white px-2.5 py-1 font-medium text-[#111] text-xs">
-              View Changelog
-            </span>
-            <span className="rounded-md bg-white/10 px-2.5 py-1 text-white text-xs">
-              Share
-            </span>
-          </div>
+          <span className="rounded border border-white/30 px-3 py-1 font-medium">
+            Check again
+          </span>
         </div>
       </BotMessage>
-      <Composer send />
+      <Composer />
     </Window>
   );
 }
@@ -361,14 +303,6 @@ function Pill({
   );
 }
 
-function Mention() {
-  return (
-    <p className="text-[13px]">
-      <span className="text-[#4c9dff]">@Shipbot</span> what shipped today?
-    </p>
-  );
-}
-
 function Message({
   avatar,
   children,
@@ -386,7 +320,7 @@ function Message({
       <div>
         <p className="text-[13px]">
           <span className="font-medium">{name}</span>{" "}
-          <span className="text-white/40 text-xs">{time}</span>
+          <span className="text-white/65 text-xs">{time}</span>
         </p>
         {children}
       </div>
@@ -408,11 +342,11 @@ function BotMessage({
       </span>
       <div className="min-w-0 flex-1">
         <p className="flex items-center gap-1.5 text-[13px]">
-          <span className="font-medium">Shipbot</span>
+          <span className="font-medium">Bolt Previews</span>
           <span className="rounded bg-white/10 px-1 text-[10px] text-white/70">
             APP
           </span>
-          <span className="text-white/40 text-xs">{time}</span>
+          <span className="text-white/65 text-xs">{time}</span>
         </p>
         <div className="mt-1.5">{children}</div>
       </div>
@@ -420,11 +354,10 @@ function BotMessage({
   );
 }
 
-function Composer({ send = false }: { send?: boolean }) {
+function Composer() {
   return (
-    <div className="mt-4 flex items-center justify-between rounded-md bg-white/[0.06] px-3 py-2 text-[13px] text-white/35">
+    <div className="mt-4 flex items-center justify-between rounded-md bg-white/[0.06] px-3 py-2 text-[13px] text-white/60">
       <span>Message #launch</span>
-      {send ? <SendIcon /> : null}
     </div>
   );
 }
@@ -443,21 +376,6 @@ function PeopleIcon() {
   );
 }
 
-function CheckIcon() {
-  return (
-    <svg aria-hidden="true" className="size-3.5 text-[#3dd68c]" fill="none" viewBox="0 0 16 16">
-      <circle cx="8" cy="8" r="6" stroke="currentColor" strokeWidth="1.4" />
-      <path
-        d="M5.2 8.2 7.1 10l3.7-4"
-        stroke="currentColor"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeWidth="1.4"
-      />
-    </svg>
-  );
-}
-
 function BotIcon() {
   return (
     <svg aria-hidden="true" className="size-3.5" fill="none" viewBox="0 0 16 16">
@@ -468,20 +386,6 @@ function BotIcon() {
         strokeWidth="1.3"
       />
       <path d="M8 8V13.5M8 8 3 5.2M8 8l5-2.8" stroke="currentColor" strokeWidth="1.3" />
-    </svg>
-  );
-}
-
-function SendIcon() {
-  return (
-    <svg aria-hidden="true" className="size-3.5" fill="none" viewBox="0 0 16 16">
-      <path
-        d="M3 8h10M9.5 4.5 13 8l-3.5 3.5"
-        stroke="currentColor"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeWidth="1.4"
-      />
     </svg>
   );
 }

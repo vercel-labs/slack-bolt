@@ -1,0 +1,74 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { stripTypeScriptTypes } from "node:module";
+import { test } from "node:test";
+import { previewUrl } from "../../examples/nextjs-preview-deployments/src/routing.ts";
+import { frameworkSnippets } from "./lib/framework-snippets.ts";
+
+const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
+const { pages } = JSON.parse(read("./content/docs/meta.json"));
+const docs = new Map(
+  pages.map((slug) => [
+    slug === "index" ? "/docs" : `/docs/${slug}`,
+    read(`./content/docs/${slug}.mdx`),
+  ]),
+);
+
+function jsonExamples(route) {
+  const blocks = docs.get(route).matchAll(/^```json[^\n]*\n([\s\S]*?)^```/gm);
+  return Array.from(blocks, ([, code]) => JSON.parse(code));
+}
+
+test("internal links point to pages in the sidebar", () => {
+  for (const [page, text] of docs) {
+    for (const [, link] of text.matchAll(/\]\((\/docs[^#)]*)/g)) {
+      assert.ok(docs.has(link), `${page} links to ${link}`);
+    }
+  }
+});
+
+test("each framework snippet parses and registers the overview command", () => {
+  for (const { code, label } of frameworkSnippets) {
+    stripTypeScriptTypes(code);
+    assert.match(code, /app\.command\("\/hello"/, label);
+    assert.match(code, /deferInitialization: true/, label);
+  }
+});
+
+test("the quickstart matches the starter command and request URLs", () => {
+  const guide = docs.get("/docs/quickstart");
+  const { features, settings } = JSON.parse(
+    read("../../examples/nextjs/manifest.json"),
+  );
+  const [command] = features.slash_commands;
+  assert.ok(guide.includes(`\`${command.command}\``));
+  const urls = [
+    command.url,
+    settings.event_subscriptions.request_url,
+    settings.interactivity.request_url,
+  ];
+  for (const url of urls) {
+    const { origin, pathname } = new URL(url);
+    assert.ok(guide.includes(`\`${origin}\``), origin);
+    assert.ok(guide.includes(`\`${pathname}\``), pathname);
+  }
+});
+
+test("local development hooks match the starter", () => {
+  const starter = JSON.parse(read("../../examples/nextjs/.slack/hooks.json"));
+  const [example] = jsonExamples("/docs/local-development");
+  assert.deepEqual(example.hooks, starter.hooks);
+});
+
+test("the preview example accepts the documented Global Config values", () => {
+  process.env.VERCEL_PROJECT_NAME = "my-bot";
+  process.env.VERCEL_URL = "my-bot-p0r0o0d0a-my-team.vercel.app";
+  const [store, single, workspace] = jsonExamples("/docs/preview-deployments");
+  const user = { teamId: "T123", userId: "U123" };
+  const teammate = { teamId: "T123", userId: "U456" };
+  assert.equal(previewUrl(store.slackPreviews, user), undefined);
+  assert.equal(previewUrl(single, user)?.hostname, single.T123.users.U123);
+  assert.equal(previewUrl(single, teammate), undefined);
+  assert.equal(previewUrl(workspace, user)?.hostname, workspace.T123.default);
+  assert.equal(previewUrl(workspace, teammate), undefined);
+});

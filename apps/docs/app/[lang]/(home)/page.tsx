@@ -20,7 +20,7 @@ import { Previews } from "./components/previews";
 
 const title = "Deploy Slack Bolt on Vercel";
 const lede =
-  "brings immediate replies, work that finishes after the answer, and previews to Bolt for JavaScript. Build Slack apps that can answer right away, finish after the reply, and be tested in Slack before they go live.";
+  "runs your Slack Bolt app on Vercel Functions. Acknowledge requests immediately and keep working after the response.";
 const description = `VercelReceiver ${lede}`;
 
 export const generateMetadata = async ({
@@ -70,7 +70,7 @@ const HomePage = async () => {
             </CommandPromptTrigger>
             <CommandPromptTriggerDivider />
             <CommandPromptTrigger className="min-w-[96px]" value="starter">
-              Slack CLI starter
+              Next.js starter
             </CommandPromptTrigger>
           </CommandPromptList>
           <CommandPromptSurface>
@@ -96,15 +96,11 @@ const HomePage = async () => {
       <section className="grid grid-cols-12 gap-y-12 py-8 sm:py-12 md:gap-x-8">
         <div className="col-span-12 flex flex-col gap-2 md:col-span-5">
           <h2 className="text-heading-20 sm:text-heading-24 md:text-heading-32 lg:text-heading-40">
-            Universally Compatible
+            Use your existing framework
           </h2>
           <p className="text-gray-900 text-lg md:mt-4">
-            Pass{" "}
-            <code className="rounded-md bg-background-200 px-1 py-px font-mono text-[0.875em] text-gray-1000">
-              VercelReceiver
-            </code>{" "}
-            to your Bolt App. It handles the Vercel lifecycle. Slack's Bolt
-            SDK handles listeners, middleware, and Block Kit.
+            Pass Slack requests from your route to VercelReceiver instead of
+            starting a separate server. Keep your Bolt listeners and middleware.
           </p>
         </div>
         <div className="col-span-12 md:col-span-7">

@@ -1,73 +1,75 @@
 ---
 title: Local development
 navTitle: Local Development
-description: Run your app with the Slack CLI and forward Slack's HTTPS requests to that local port.
+description: Forward Slack requests to your development server without changing your Production app.
 type: guide
-summary: Use the Slack CLI to run the app locally, then forward Slack's HTTPS requests to the port it is listening on.
-prerequisites:
-  - /docs
+summary: Start an HTTP server, expose the Slack route through a tunnel, and test a listener. Optionally start the server with the Slack CLI.
 related:
   - /docs
+  - /docs/quickstart
   - /docs/preview-deployments
 ---
 
-Slack delivers events, slash commands, and interactions as HTTPS POST requests to a Request URL. A localhost address is not reachable from Slack. Forward the public HTTPS URL to the local listening port.
+Slack can’t reach your computer directly. A tunnel gives your local server a public HTTPS URL. Use a separate Slack app for testing so your Production app keeps receiving requests.
 
-## Run the app with the Slack CLI
+## Connect Slack
 
-[Install the Slack CLI](https://docs.slack.dev/tools/slack-cli/), [authorize a workspace](https://docs.slack.dev/tools/slack-cli/guides/authorizing-the-slack-cli/), and start the app with [slack run](https://docs.slack.dev/tools/slack-cli/reference/commands/slack_run/).
+These steps work with any framework that serves a [Slack HTTP route](/docs#handle-a-slash-command). If you don’t have a project yet, follow the [quickstart](/docs/quickstart).
 
-The slack run command executes the start hook in .slack/hooks.json. Bolt's default hook opens a Socket Mode connection. For this receiver, override that hook with the command that serves your HTTP route. The [hooks reference](https://docs.slack.dev/tools/slack-cli/reference/hooks) documents each hook and both connection modes.
+### 1. Start your server
 
-```json title=".slack/hooks.json"
-{
-  "hooks": {
-    "get-hooks": "npx -q --no-install -p @slack/cli-hooks slack-cli-get-hooks",
-    "start": "npm start"
-  }
-}
-```
+Set the test app’s [signing secret and bot token](/docs#configure-your-slack-app) in your local environment. Start your development server as usual and note the port it prints. Your framework runs the server, so don’t call `app.start()`.
 
-Keep the get-hooks command. It tells the CLI to run start as one long-running process and to set `SLACK_BOT_TOKEN` in that process. The CLI does not set `SLACK_SIGNING_SECRET`. Copy that value from the app's Basic Information page into the environment the start command loads:
+### 2. Open an HTTPS tunnel
 
-```bash title=".env"
-SLACK_SIGNING_SECRET=your-signing-secret
-```
-
-Restart slack run after saving that file. The receiver rejects a request it cannot verify. On Vercel, set `SLACK_SIGNING_SECRET` and `SLACK_BOT_TOKEN` yourself. slack run only sets the bot token locally.
-
-## Forward the port
-
-Forward the public HTTPS URL to the port that command listens on. This uses port 3000 with [ngrok](https://ngrok.com/docs/getting-started/):
+In another terminal, start [ngrok](https://ngrok.com/docs/start). Replace 3000 with your server’s port:
 
 ```bash
 ngrok http 3000
 ```
 
-Copy the https address and add your route path. Write that URL into the project manifest for the slash command, the event subscription, and interactivity. The CLI does not choose this URL. Replace the origin and keep the path:
+Append your Slack route to the HTTPS URL ngrok prints. For example:
 
-```json title="manifest.json"
+```text
+https://example.ngrok.app/api/slack/events
+```
+
+### 3. Set the Request URLs
+
+In your test app’s Slack settings, paste the full URL into **Request URL** for each feature you use:
+
+- **Slash Commands**: Create or edit each command.
+- **Event Subscriptions**: Enable events and wait for Slack to verify the URL.
+- **Interactivity & Shortcuts**: Enable interactivity to receive button clicks and other actions.
+
+If you use a local [app manifest](https://docs.slack.dev/app-manifests/configuring-apps-with-app-manifests/), update the URLs there instead and [sync the manifest](https://docs.slack.dev/tools/slack-cli/reference/commands/slack_manifest_sync/). Update the same fields whenever the tunnel URL changes.
+
+### 4. Test a listener
+
+Run a command you registered in both Slack and Bolt. For the [overview example](/docs#handle-a-slash-command), run `/hello`. Expect “Working on it…” followed by “Hello from Vercel Functions.”
+
+If Slack verifies the URL but the command fails, check the command’s own URL and your bot token. Slack’s URL check doesn’t run your listener.
+
+## Use the Slack CLI
+
+The [Slack CLI](https://docs.slack.dev/tools/slack-cli/reference/commands/slack_run/) can start your server and supply the bot token. You still need the signing secret and a tunnel because VercelReceiver uses HTTP, not Socket Mode.
+
+[Sign in to the Slack CLI](https://docs.slack.dev/tools/slack-cli/guides/authorizing-the-slack-cli/). If your project doesn’t have a `.slack` directory, run `slack init`. Install the CLI hooks and link your test app:
+
+```bash
+npm install --save-dev @slack/cli-hooks
+slack app link --environment local
+```
+
+Set the [start hook](https://docs.slack.dev/tools/slack-cli/reference/hooks/) to the command that runs your HTTP server. For a project with a dev script:
+
+```json title=".slack/hooks.json"
 {
-  "slash_commands": [
-    {
-      "command": "/hello",
-      "url": "https://example.com/api/slack/events" // [!code --]
-      "url": "https://your-ngrok-url.ngrok.app/api/slack/events" // [!code ++]
-    }
-  ],
-  "event_subscriptions": {
-    "request_url": "https://example.com/api/slack/events", // [!code --]
-    "request_url": "https://your-ngrok-url.ngrok.app/api/slack/events" // [!code ++]
-  },
-  "interactivity": {
-    "request_url": "https://example.com/api/slack/events" // [!code --]
-    "request_url": "https://your-ngrok-url.ngrok.app/api/slack/events" // [!code ++]
+  "hooks": {
+    "get-hooks": "npx -q --no-install -p @slack/cli-hooks slack-cli-get-hooks",
+    "start": "npm run dev"
   }
 }
 ```
 
-The manifest file is manifest.json. When the Slack config sets the manifest source to local, [slack run](https://docs.slack.dev/tools/slack-cli/reference/commands/slack_run/) uploads that file to the Slack app. [slack manifest sync](https://docs.slack.dev/tools/slack-cli/reference/commands/slack_manifest_sync) uploads it without starting the server. [App manifests](https://docs.slack.dev/app-manifests/configuring-apps-with-app-manifests/) describes the file. If the source is remote, edit the manifest in app settings instead.
-
-When the tunnel address changes, update the three URLs in the manifest and run slack run again.
-
-A verified Request URL only means Slack reached your process. A command, event, or interaction is what runs the listener.
+Stop any server already using the port, then run `slack run` from your project directory. If the CLI asks which manifest to use, choose the one with your [tunnel URLs](#set-the-request-urls).

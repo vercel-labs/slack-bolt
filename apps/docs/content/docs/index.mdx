@@ -1,68 +1,59 @@
 ---
 title: Overview
-navTitle: Overview
-description: Create a VercelReceiver, pass Slack's request into it, and keep listener work running after the reply.
+description: Add a slash command to a Vercel Function and send a follow-up message in Slack.
 type: overview
-summary: Constructor, request handlers, first-request startup, and work that continues after ack().
+summary: Install @vercel/slack-bolt v2, configure a bot for one workspace, and handle /hello on a public HTTPS route.
 related:
+  - /docs/quickstart
   - /docs/local-development
   - /docs/preview-deployments
+  - /docs/api-reference
 ---
 
-Use `VercelReceiver` with Bolt so a Vercel Function can answer Slack. Create one receiver, then pass each request from Slack to it.
+VercelReceiver connects your [Slack Bolt](https://docs.slack.dev/tools/bolt-js/) app to a Vercel Function. Your listeners can acknowledge a command immediately and keep working after Slack receives the response.
 
-## Create the receiver
+This example adds a slash command to an existing project. For a new project, start with the [quickstart](/docs/quickstart).
 
-It accepts the same options as Slack's [HTTPReceiver](https://docs.slack.dev/tools/bolt-js/reference/classes/HTTPReceiver/). You do not start a server, so skip these:
+## Install the receiver
 
-- **`port`**: Your route receives the request. Do not call `app.start()`.
-- **`endpoints`**: The public path is that route, not a receiver setting.
-- **`customRoutes`**: Other URLs belong in your app.
-- **`dispatchErrorHandler`**: If Bolt cannot route the request, the response is an empty 404.
+Use Node.js 22.19.0 or later. Install both packages:
 
-```typescript
-import { VercelReceiver } from "@vercel/slack-bolt";
-
-const receiver = new VercelReceiver();
+```bash
+pnpm add @slack/bolt @vercel/slack-bolt
 ```
 
-## Handle a request
+If you’re upgrading from v1, follow the [v2 migration guide](https://github.com/vercel-labs/slack-bolt/blob/main/packages/slack-bolt/MIGRATION.md).
 
-The `fetch`, `POST`, and `GET` handlers are the same function. Each one takes a Web `Request` and returns a Web `Response`. The HTTP method selects the route.
+## Configure your Slack app
 
-- **`POST`**: Events, commands, and interactions. The public URL can be any path.
-- **`GET`**: OAuth install and redirect routes. The path has to match your installer options, or the receiver returns 404. [Slack's OAuth guide](https://docs.slack.dev/tools/bolt-js/concepts/authenticating-oauth/) covers the install flow.
-- **`fetch`**: Call it with the request Slack sent.
+This example uses one workspace. For multiple workspaces, use the [OAuth installer](/docs/api-reference#oauth-options) instead.
+
+1. [Create a Slack app](https://api.slack.com/apps/new) or open an existing one.
+2. Under **OAuth & Permissions**, add `commands` to **Bot Token Scopes**.
+3. Install or reinstall the app in your workspace.
+
+Set these server-side environment variables before you start the app:
+
+| Variable | Where to find it in Slack |
+| --- | --- |
+| `SLACK_SIGNING_SECRET` | **Basic Information** → **App Credentials** → **Signing Secret** |
+| `SLACK_BOT_TOKEN` | **OAuth & Permissions** → **Bot User OAuth Token** |
+
+## Handle a slash command
+
+Choose your framework and add a POST route at `/api/slack/events`. Pass the request to the receiver before any middleware reads the body. Your framework runs the server, so don’t call `app.start()`.
 
 <FrameworkExamples className="not-prose my-6" />
 
-Pass the request before anything else reads its body. Reading the body with `request.json()`, `request.text()`, or `request.body.getReader()` makes the handler throw `TypeError: Pass the unread request body to VercelReceiver.`
+Slack gives you [three seconds to acknowledge a command](https://docs.slack.dev/tools/bolt-js/concepts/acknowledge/). Here, `ack()` confirms receipt and `respond()` sends the follow-up message.
 
-## Defer initialization
+Use `await` for work after the acknowledgment. The receiver uses [waitUntil](https://vercel.com/docs/functions/functions-api-reference/vercel-functions-package#waituntil) to keep the listener running until it finishes or the function reaches its [duration limit](https://vercel.com/docs/functions/configuring-functions/duration).
 
-Bolt checks your token with Slack as soon as the app is created. That can happen when the file loads, before a request arrives. Set `deferInitialization` to `true` so the check waits for a command, an event, or a button click.
+[Test the command locally](/docs/local-development) with a separate Slack app, or deploy it to Vercel.
 
-```typescript
-const app = new App({
-  receiver,
-  token: process.env.SLACK_BOT_TOKEN,
-  deferInitialization: true,
-});
-```
+## Deploy to Production
 
-Slack's Request URL test only proves the endpoint answers. The token check runs on the first command, event, or button click, so that start has to finish inside the time Slack gives you to [reply](https://docs.slack.dev/tools/bolt-js/concepts/acknowledge).
-
-## Finish work after the reply
-
-Slack gets your reply when the listener calls `ack()`. Work you still `await` after that keeps running until it finishes, or until the function reaches its [duration limit](https://vercel.com/docs/functions/configuring-functions/duration). The receiver uses [`waitUntil`](https://vercel.com/docs/functions/functions-api-reference/vercel-functions-package#waituntil) so that work continues after the response is sent.
-
-```typescript
-app.command("/hello", async ({ ack, respond }) => {
-  await ack();
-  await respond("Hello from Vercel.");
-});
-```
-
-If you call `respond()` without `await`, the function can stop before Slack receives the message.
-
-If the `processEventErrorHandler` you passed throws, the receiver logs `Slack error handler failed` and still finishes the response to Slack.
+1. Add both [environment variables](https://vercel.com/docs/environment-variables) to your Vercel project for Production, then [deploy your project](https://vercel.com/docs/deployments).
+2. In Slack, open **Slash Commands** and click **Create New Command**. Enter `/hello` and a short description.
+3. Set **Request URL** to your Production domain followed by the route path, for example `https://example.com/api/slack/events`. Slack must be able to reach it without signing in. Save the command.
+4. Run `/hello` in Slack. Expect “Working on it…” followed by “Hello from Vercel Functions.”

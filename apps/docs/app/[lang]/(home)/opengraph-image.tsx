@@ -10,7 +10,7 @@ export const size = {
 const OpenGraphImage = () =>
   createOpenGraphImage(
     "Slack Bolt on Vercel",
-    "Run Slack Bolt apps on Vercel Functions with local CLI support, preview deployments, and production hosting"
+    "Acknowledge Slack requests immediately and keep working after the response with VercelReceiver."
   );
 
 export default OpenGraphImage;
