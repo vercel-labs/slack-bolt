@@ -85,7 +85,7 @@ Production receives Slack’s HTTP requests, verifies signed deliveries before l
 
 | Delivery | Route key |
 | --- | --- |
-| [Events API callbacks](https://docs.slack.dev/apis/events-api), including messages, reactions, and app mentions | The workspace Bolt authorizes for, and `event.user` when it is a user ID string. The router doesn’t substitute the installer, the author of a reacted-to message, or a nested user field for the actor. |
+| [Events API callbacks](https://docs.slack.dev/apis/events-api), including messages, edits and deletes, reactions, app mentions, user and file changes, and AI assistant threads | The workspace Bolt authorizes for, and the acting user from `event.user` (string or `.id`), `event.user_id`, `event.message.edited.user` or `event.message.user`, `event.previous_message.user`, or `event.assistant_thread.user_id`. The router doesn’t substitute the installer or the author of a reacted-to message. |
 | [Interactions](https://docs.slack.dev/reference/interaction-payloads), including Block Kit actions, shortcuts, modal submissions and closes, and external select options | Installation workspace and acting user. If you use an Options Load URL, point it at the same Production `/api/slack/events` endpoint. |
 | Slash commands | `team_id` and `user_id` from the command. |
 | Events and interactions with a workspace but no user, and `app_rate_limited` notices | Workspace `default` only. |

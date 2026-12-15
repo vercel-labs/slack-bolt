@@ -59,6 +59,8 @@ test("routes JSON event callbacks without an event type allowlist", () => {
     "message",
     "reaction_added",
     "app_mention",
+    "app_home_opened",
+    "member_joined_channel",
     "future_event",
   ]) {
     assert.deepEqual(event({ type, user: "U123" }), actor);
@@ -73,6 +75,83 @@ test("routes JSON event callbacks without an event type allowlist", () => {
     ),
     actor,
   );
+});
+
+test("routes user object events using event.user.id", () => {
+  for (const type of ["team_join", "user_change", "user_status_changed"]) {
+    assert.deepEqual(
+      event({ type, user: { id: "U123", team_id: "TOTHER" } }),
+      actor,
+    );
+  }
+});
+
+test("routes file events using event.user_id", () => {
+  for (const type of ["file_shared", "file_created", "file_public"]) {
+    assert.deepEqual(event({ type, user_id: "U123", file_id: "F123" }), actor);
+  }
+});
+
+test("routes message_changed using edited.user or message.user", () => {
+  assert.deepEqual(
+    event({
+      type: "message",
+      subtype: "message_changed",
+      message: {
+        type: "message",
+        user: "UOTHER",
+        edited: { user: "U123", ts: "1700000000.000100" },
+      },
+    }),
+    actor,
+  );
+  assert.deepEqual(
+    event({
+      type: "message",
+      subtype: "message_changed",
+      message: { type: "message", user: "U123" },
+    }),
+    actor,
+  );
+});
+
+test("routes message_deleted using previous_message.user or workspace default", () => {
+  assert.deepEqual(
+    event({
+      type: "message",
+      subtype: "message_deleted",
+      deleted_ts: "1700000000.000100",
+      previous_message: { type: "message", user: "U123" },
+    }),
+    actor,
+  );
+  assert.deepEqual(
+    event({
+      type: "message",
+      subtype: "message_deleted",
+      deleted_ts: "1700000000.000100",
+    }),
+    workspace,
+  );
+});
+
+test("routes AI assistant events using assistant_thread.user_id", () => {
+  for (const type of [
+    "assistant_thread_started",
+    "assistant_thread_context_changed",
+  ]) {
+    assert.deepEqual(
+      event({
+        type,
+        assistant_thread: {
+          user_id: "U123",
+          channel_id: "D123",
+          thread_ts: "1700000000.000100",
+        },
+      }),
+      actor,
+    );
+  }
 });
 
 test("routes deliveries without a user by workspace, not by installer", () => {
@@ -167,6 +246,34 @@ test("selects the user override or workspace default without fanning out", (t) =
   );
   assert.equal(previewUrl(routes, workspace)?.hostname, workspaceHost);
   assert.equal(previewUrl(routes, { ...workspace, userId: "U456" }), undefined);
+  for (const nestedEvent of [
+    { type: "team_join", user: { id: "U123" } },
+    { type: "file_shared", user_id: "U123" },
+    {
+      type: "message",
+      subtype: "message_changed",
+      message: { user: "UOTHER", edited: { user: "U123" } },
+    },
+    {
+      type: "message",
+      subtype: "message_deleted",
+      previous_message: { user: "U123" },
+    },
+    {
+      type: "assistant_thread_started",
+      assistant_thread: { user_id: "U123" },
+    },
+  ]) {
+    const resolved = event(nestedEvent);
+    assert.ok(resolved);
+    assert.equal(
+      previewUrl(routes, resolved)?.href,
+      `https://${userHost}/api/slack/events`,
+    );
+  }
+  const unmapped = event({ type: "team_join", user: { id: "U999" } });
+  assert.ok(unmapped);
+  assert.equal(previewUrl(routes, unmapped)?.hostname, workspaceHost);
   assert.equal(
     previewUrl({ T123: { users: { U123: userHost } } }, workspace),
     undefined,

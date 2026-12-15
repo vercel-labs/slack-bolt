@@ -45,7 +45,24 @@ export function slackActor(
     : undefined;
   if (field(authorization, "is_enterprise_install") === true) return;
   // Match Bolt's workspace selection for workspace installs in Slack Connect.
-  return actor(field(authorization, "team_id") ?? payload.team_id, event.user);
+  return actor(
+    field(authorization, "team_id") ?? payload.team_id,
+    eventUser(event),
+  );
+}
+
+function eventUser(event: Record<string, unknown>): string | undefined {
+  for (const candidate of [
+    event.user,
+    field(event.user, "id"),
+    event.user_id,
+    field(field(event.message, "edited"), "user"),
+    field(event.message, "user"),
+    field(event.previous_message, "user"),
+    field(event.assistant_thread, "user_id"),
+  ]) {
+    if (id(candidate)) return candidate;
+  }
 }
 
 function jsonObject(text: unknown): Record<string, unknown> {
