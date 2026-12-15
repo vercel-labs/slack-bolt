@@ -1,9 +1,9 @@
 ---
-title: Route Slack commands to Preview Deployments
+title: Route Slack events and interactions to Preview Deployments
 navTitle: Preview Deployments
-description: Route Slack slash commands and block actions from Production to a Vercel Preview Deployment for selected users or workspaces with Next.js Proxy, Vercel Global Config, and Deployment Protection Trusted Sources.
+description: Route Slack Events API callbacks, interactions, and slash commands from Production to a Vercel Preview Deployment for selected users or workspaces with Next.js Proxy, Vercel Global Config, and Deployment Protection Trusted Sources.
 type: guide
-summary: How to route signed Slack slash commands and block_actions from a Production Next.js Proxy to Vercel Preview Deployments by workspace or user, without a separate Slack app per pull request.
+summary: How to route signed Slack Events API callbacks, form-encoded interactions, and slash commands from a Production Next.js Proxy to Vercel Preview Deployments by workspace or user, without a separate Slack app per pull request.
 prerequisites:
   - /docs/production
 related:
@@ -11,16 +11,16 @@ related:
   - /docs/receiver
 ---
 
-Route Slack slash commands and interactive `block_actions` from Production to a Vercel Preview Deployment for selected users or workspaces, without creating a separate Slack app for each pull request. Slack keeps sending every request to your Production URL, and the Next.js Proxy in `src/proxy.ts` reads routes from [Vercel Global Config](https://vercel.com/docs/global-config) and rewrites matching requests to the Preview Deployment you choose.
+Route Slack Events API callbacks, interactions, and slash commands from Production to a Vercel Preview Deployment for selected users or workspaces, without creating a separate Slack app for each pull request. Slack keeps sending every request to your Production URL, and the Next.js Proxy in `src/proxy.ts` reads routes from [Vercel Global Config](https://vercel.com/docs/global-config) and rewrites matching requests to the Preview Deployment you choose.
 
-The steps below use the [`examples/nextjs-preview-deployments`](https://github.com/vercel-labs/slack-bolt/tree/main/examples/nextjs-preview-deployments) starter, which ships the `/bolt-preview` slash command for testing routes.
+The steps below use the [`examples/nextjs-preview-deployments`](https://github.com/vercel-labs/slack-bolt/tree/main/examples/nextjs-preview-deployments) starter, which ships the `/bolt-preview` slash command and its **Check again** button for testing routes.
 
 ## Prerequisites for preview routing
 
 Preview routing runs on top of a working Production OAuth app. Before you start, set up the following:
 
 - **Production deployment:** A Production deployment of `examples/nextjs-preview-deployments`, or your own app with the same `src/proxy.ts`, `src/routing.ts`, and OAuth routes, installed in Slack from its stable Production domain. Follow [Production](/docs/production) to deploy it.
-- **Slack app request URLs:** Point the slash command URL, the Events API request URL, and the interactivity request URL at your Production `/api/slack/events` endpoint, as the starter's [`manifest.json`](https://github.com/vercel-labs/slack-bolt/blob/main/examples/nextjs-preview-deployments/manifest.json) does. Keep interactivity turned on with `settings.interactivity.request_url` set to that Production URL, because the **Check again** button in the `/bolt-preview` reply sends a `block_actions` request there.
+- **Slack app request URLs:** Point the slash command URL, the Events API request URL, and the interactivity request URL at your Production `/api/slack/events` endpoint, as the starter's [`manifest.json`](https://github.com/vercel-labs/slack-bolt/blob/main/examples/nextjs-preview-deployments/manifest.json) does. Keep interactivity turned on with `settings.interactivity.request_url` set to that Production URL so the **Check again** button reaches the proxy. If your app uses an Options Load URL for external select menus, point it at the same Production `/api/slack/events` endpoint.
 - **Global Config store:** A Vercel Global Config store that only trusted operators can write to.
 - **System environment variables:** Keep [system environment variables](https://vercel.com/docs/environment-variables/system-environment-variables) enabled on the Vercel project so every deployment sets `VERCEL_ENV`, `VERCEL_URL`, and `VERCEL_PROJECT_NAME`.
 - **Shared installation storage:** Use the same Slack app credentials, the same Upstash Redis database, and the same `TOKEN_ENCRYPTION_SECRET` in Production and Preview, so a Preview Deployment can read the installation that Production saved during OAuth.
@@ -32,12 +32,24 @@ Preview routing runs on top of a working Production OAuth app. Before you start,
 
 ## What routes to a Preview and what stays on Production
 
-The Production proxy in `src/proxy.ts` routes only 2 kinds of Slack request, both sent as signed `application/x-www-form-urlencoded` posts to `POST /api/slack/events`:
+The Production proxy in `src/proxy.ts` inspects signed `POST /api/slack/events` requests with a `content-type` of `application/x-www-form-urlencoded` or `application/json` (including charset parameters on JSON). It doesn't allowlist specific event or interaction types.
 
-- **Slash commands:** Routed by the form's `team_id` and `user_id`.
-- **Block Kit button clicks:** A `payload` with `"type": "block_actions"`, routed by the clicking user's `team.id` and `user.id`.
+| Delivery | Route key |
+| --- | --- |
+| [Events API callbacks](https://docs.slack.dev/apis/events-api) (`event_callback`) | The workspace Bolt authorizes for (`authorizations[0].team_id`, falling back to `team_id`), and `event.user` when it is a user ID string. The router doesn't substitute the installer, the author of a reacted-to message, or nested user fields for the actor. |
+| [Interactions](https://docs.slack.dev/reference/interaction-payloads) (`block_actions`, shortcuts, `view_submission`, `view_closed`, external select options) | Installation workspace (`view.app_installed_team_id` for modal submissions and closes, falling back to `team.id`) and acting user (`user.id`). |
+| Slash commands | `team_id` and `user_id` from the form body. |
+| Deliveries without a user, and `app_rate_limited` notices | Workspace `default` only. |
 
-Every other request stays on Production, where `VercelReceiver` handles it directly. That includes other interactive payloads such as `view_submission`, Events API deliveries such as `app_uninstalled`, and Slack's unsigned SSL check. A button click routes by the person who clicked it, so 2 people in the same channel can click the same button and reach different deployments.
+These requests stay on Production, where `VercelReceiver` handles them directly:
+
+- **Endpoint verification:** Events API `url_verification` challenges and Slack's SSL check (`ssl_check=1`), along with unsigned or non-`POST` requests and other content types.
+- **Installation lifecycle:** `app_uninstalled` and `tokens_revoked` events, so Production's `app_uninstalled` listener removes the workspace installation from Redis.
+- **Org-wide installs and deliveries without a workspace ID:** Requests with `is_enterprise_install` set or no installation `team_id`, because the starter supports workspace installations only.
+
+Because `app_rate_limited` arrives without an inner `event`, Bolt verifies its signature but doesn't dispatch it to an ordinary event listener. In `src/bolt/app.ts`, `PreviewApp` extends `App` and overrides `processEvent` to call `event.ack()` and log a warning on whichever deployment the workspace `default` selects.
+
+Routing doesn't add Slack scopes, event subscriptions, or Bolt listeners. The starter's `manifest.json` subscribes only to `app_uninstalled`. To test another event or interaction on a Preview, configure it in your Slack app and register a matching listener in your Preview Deployment.
 
 When a request is eligible, the proxy routes it in 3 steps:
 
@@ -77,13 +89,13 @@ Global Config holds the routing table that the Production proxy reads on every r
 | --- | --- | --- | --- |
 | `slackPreviews` | `object` | Yes | Map of Slack workspace IDs, such as `T123`, to workspace routes. Use `{}` to send everyone to Production. |
 | `slackPreviews.<team_id>.users` | `object` | No | Map of Slack user IDs, such as `U123`, to a Preview Deployment hostname or `"production"`. |
-| `slackPreviews.<team_id>.default` | `string` | No | Preview Deployment hostname or `"production"` for every user in the workspace without a `users` entry. |
+| `slackPreviews.<team_id>.default` | `string` | No | Preview Deployment hostname or `"production"` for deliveries without a user ID and for every user without a `users` entry. |
 
 The proxy resolves each request in this order:
 
 1. If the workspace ID isn't in `slackPreviews`, the request stays on Production.
-2. If the user ID has an entry in `users`, the proxy uses that value.
-3. Otherwise the proxy uses `default`. If neither exists, the request stays on Production.
+2. If the delivery includes a user ID that has an entry in `users`, the proxy uses that value.
+3. Otherwise, including for deliveries without a user ID such as `channel_created` or `app_rate_limited`, the proxy uses `default`. If neither exists, the request stays on Production.
 4. A value of `"production"` keeps the request on Production. Use it to opt a single user out of a workspace `default`.
 
 ### Allow Production to reach protected Previews
@@ -138,7 +150,7 @@ To route one user to a Preview Deployment, add the user under `users`:
 }
 ```
 
-To route a whole workspace, set `default`. In this example, `U123` tests a different Preview Deployment and `U456` opts out and stays on Production:
+To route all routable deliveries in a workspace, including deliveries without a user, set `default`. In this example, `U123` tests a different Preview Deployment and `U456` opts out and stays on Production:
 
 ```json title="Global Config store"
 {
@@ -186,12 +198,12 @@ Another user in the same channel who has no route still sees `production` when t
 
 ## Preview routing error responses
 
-The Production proxy fails closed. When it can't resolve a route safely, it returns an error instead of running a command that was meant for a Preview Deployment on Production.
+The Production proxy fails closed. When it can't resolve a route safely, it returns an error instead of handling a delivery that was meant for a Preview Deployment on Production.
 
 | Status | Response body | Returned by | Cause | Fix |
 | --- | --- | --- | --- | --- |
 | `401` | `Invalid Slack signature` | Production `src/proxy.ts` | `x-slack-signature` doesn't match the body, or `SLACK_SIGNING_SECRET` in Production doesn't match the Slack app. | Copy the signing secret from the Slack app's **Basic Information** page into Production and redeploy. |
-| `400` | `Invalid Slack payload` | Production `src/proxy.ts` | The form is missing `team_id` or `user_id`, or a `block_actions` payload is missing `team.id`, `user.id`, or valid JSON. | Install the app in a single workspace. The example supports workspace installations only. |
+| `400` | `Invalid Slack payload` | Production `src/proxy.ts` | The JSON body or form `payload` isn't a valid JSON object, the form repeats `payload`, or an `event_callback` is missing `event` or `event.type`. | Check that Slack is calling your Production `/api/slack/events` URL directly and no upstream proxy modified the request body. |
 | `503` | `Slack is not configured` | Production `src/proxy.ts` | `SLACK_SIGNING_SECRET` isn't set in Production. | Set `SLACK_SIGNING_SECRET` in Production and redeploy. |
 | `503` | `Preview routing unavailable` | Production `src/proxy.ts` | `slackPreviews` is missing from Global Config, the selected route has the wrong shape, the hostname fails the guard, or the Global Config or OIDC token lookup failed. | Check `GLOBAL_CONFIG`, the `slackPreviews` shape, the hostname, and Trusted Sources. Reset to `{"slackPreviews": {}}` to restore Production. |
 | `404` | `Install the app from Production.` | Preview `src/bolt/app.ts` | A `GET` request reached `/api/slack/install` or `/api/slack/oauth-redirect` on a Preview Deployment. | Start the install from the Production domain. |
