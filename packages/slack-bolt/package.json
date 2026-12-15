@@ -1,6 +1,6 @@
 {
   "name": "@vercel/slack-bolt",
-  "version": "1.7.9",
+  "version": "2.0.0",
   "description": "Run Slack Bolt apps on Vercel with waitUntil support.",
   "keywords": [
     "vercel",
