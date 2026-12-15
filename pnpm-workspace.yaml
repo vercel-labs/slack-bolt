@@ -5,6 +5,7 @@ packages:
 # Use the local receiver when running examples in this workspace.
 overrides:
   "@vercel/slack-bolt": "workspace:*"
+  "zod@>=4.0.0 <4.6.6": "^4.6.7"
 catalog:
   "@types/node": 26.6.12
   oxfmt: 0.82.0
@@ -13,3 +14,5 @@ catalog:
 allowBuilds:
   esbuild: true
   sharp: true
+minimumReleaseAgeExclude:
+  - "@vercel/geistdocs@3.1.14"
