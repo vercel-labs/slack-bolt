@@ -45,7 +45,7 @@ The proxy inspects signed `POST /api/slack/events` requests with a `content-type
 | **Commands and interactions** | Slash commands, [`block_actions`](https://docs.slack.dev/reference/interaction-payloads), shortcuts (`shortcut`, `message_action`), modals (`view_submission`, `view_closed`), external select lookups (`block_suggestion`, `dialog_suggestion`) | User preview, else team default, else Production |
 | **User-driven events** | Messages and reactions (`message`, `app_mention`, `app_home_opened`, `reaction_added`, `member_joined_channel`), user and file events (`team_join`, `user_change`, `user_status_changed`, `file_shared`, `file_created`, `file_public`), edits and deletes (`message_changed`, `message_deleted`), AI assistant events (`assistant_thread_started`, `assistant_thread_context_changed`) | User preview, else team default, else Production |
 | **Workspace events (no user)** | `channel_created`, `app_rate_limited`, and any `event_callback` with no acting user field | Team default, else Production |
-| **Install lifecycle** | `app_uninstalled`, `tokens_revoked` | Production only, so Production removes the Redis install record cleanly |
+| **Install lifecycle** | `app_uninstalled`, `tokens_revoked` | Production only. The starter removes the Redis installation on `app_uninstalled`. |
 | **Checks and org-wide installs** | `url_verification`, `ssl_check=1`, unsigned or non-`POST` requests, other content types, Enterprise Grid org-wide installs (`is_enterprise_install: true` or no `team_id`), OAuth `GET` routes | Production only, because there is no single-workspace route or the flow must finish on Production |
 
 How the proxy extracts the route key from each eligible request:
