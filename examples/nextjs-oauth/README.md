@@ -4,8 +4,6 @@
 
 Install the same app in multiple Slack workspaces. Run `/bolt-oauth` to get an immediate acknowledgment and a second reply 10 seconds later. Bolt uses the command's response URL, so the only bot scope is `commands`.
 
-This example uses `@vercel/slack-bolt@2.0.0-rc.1`, a prerelease of v2.
-
 ## Configure Slack and Redis
 
 The [Slack CLI](#slack-cli) can create your local app. For Vercel or manual setup:

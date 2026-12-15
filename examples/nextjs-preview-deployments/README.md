@@ -4,8 +4,6 @@
 
 Install one Slack app in multiple workspaces. Use [Next.js Proxy](./src/proxy.ts) and [Vercel Global Config](https://vercel.com/docs/global-config) to route Events API callbacks, interactions, and slash commands to a preview by workspace or user. Switch deployments without changing Slack’s URLs or reinstalling the app.
 
-This example uses `@vercel/slack-bolt@2.0.0-rc.1`, a prerelease of v2.
-
 ## Configure Slack and Redis
 
 The [Slack CLI](#slack-cli) can create your local app. For Vercel or manual setup:
@@ -106,13 +104,13 @@ Global Config is the trusted list of destinations. The [hostname check](./src/ro
 
 ### Preview for one user
 
-Replace the sample IDs and hostname below. This is the full store; if you're editing only the `slackPreviews` item, use the object inside it.
+Edit the value of `slackPreviews` in Global Config. Replace the sample IDs and hostname:
 
 ```json
 {
-  "slackPreviews": {
-    "T123": {
-      "users": { "U123": "my-bot-a1b2c3d4e-my-team.vercel.app" }
+  "T123": {
+    "users": {
+      "U123": "my-bot-a1b2c3d4e-my-team.vercel.app"
     }
   }
 }
@@ -126,13 +124,11 @@ Set `default` to send routable deliveries in `T123` to the preview, including th
 
 ```json
 {
-  "slackPreviews": {
-    "T123": {
-      "default": "my-bot-a1b2c3d4e-my-team.vercel.app",
-      "users": {
-        "U123": "my-bot-f5g6h7i8j-my-team.vercel.app",
-        "U456": "production"
-      }
+  "T123": {
+    "default": "my-bot-a1b2c3d4e-my-team.vercel.app",
+    "users": {
+      "U123": "my-bot-f5g6h7i8j-my-team.vercel.app",
+      "U456": "production"
     }
   }
 }

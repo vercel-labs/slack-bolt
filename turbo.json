@@ -204,7 +204,9 @@
         "!*.md",
         "$TURBO_ROOT$/examples/nextjs/manifest.json",
         "$TURBO_ROOT$/examples/nextjs/.slack/hooks.json",
-        "$TURBO_ROOT$/examples/nextjs-preview-deployments/src/routing.ts"
+        "$TURBO_ROOT$/examples/nextjs-preview-deployments/src/routing.ts",
+        "$TURBO_ROOT$/examples/nextjs-preview-deployments/README.md",
+        "$TURBO_ROOT$/packages/slack-bolt/README.md"
       ],
       "tags": ["ci"]
     }

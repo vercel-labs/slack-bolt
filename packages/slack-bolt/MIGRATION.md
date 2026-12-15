@@ -9,7 +9,7 @@ If you use the **v1 Next.js starter**, also update [both OAuth routes](#keep-you
 Use Node.js 22.19.0 or later and `@slack/bolt` `^4.7.3` or `^5.0.0`. Upgrade the receiver:
 
 ```bash
-pnpm add --save-exact @vercel/slack-bolt@2.0.0-rc.1
+pnpm add @vercel/slack-bolt@2
 ```
 
 Both `import` and `require()` still work. Use the package name instead of paths under `dist/`.
