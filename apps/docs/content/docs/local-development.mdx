@@ -1,9 +1,9 @@
 ---
 title: Run a Slack Bolt app locally with the Slack CLI
 navTitle: Local Development
-description: Set up local HTTP development for a Next.js Slack Bolt app using the Slack CLI, .slack/hooks.json, ngrok, and allowedDevOrigins.
+description: Run a Next.js Slack Bolt app locally with the Slack CLI, .slack/hooks.json, an HTTPS tunnel, and Next.js allowedDevOrigins.
 type: guide
-summary: How to run @vercel/slack-bolt starters locally using the Slack CLI, ngrok HTTPS tunnels, and Next.js allowedDevOrigins.
+summary: How to run the @vercel/slack-bolt Next.js starters locally with slack run, an HTTPS tunnel for Slack's request URLs, and allowedDevOrigins in next.config.ts.
 prerequisites:
   - /docs/receiver
 related:
@@ -11,16 +11,191 @@ related:
   - /docs/production
 ---
 
-You can run a Next.js Slack Bolt app locally with the [Slack CLI](https://docs.slack.dev/tools/slack-cli/) over an HTTPS tunnel while Next.js handles hot reloading.
+Run a Next.js Slack Bolt app on your machine with the [Slack CLI](https://docs.slack.dev/tools/slack-cli/) while Next.js handles hot reloading. Vercel's starters include a `.slack/hooks.json` file that makes `slack run` start `next dev`, and a `next.config.ts` file that allows your HTTPS tunnel hostname.
 
 ## Prerequisites
 
-Requirements for Node.js, the Slack CLI, ngrok, and a Slack test workspace are documented in the Local Development PR.
+- Node.js 22.19.0 or later.
+- The [Slack CLI](https://docs.slack.dev/tools/slack-cli/), authenticated with `slack login`.
+- An HTTPS tunnel to port 3000, such as [ngrok](https://ngrok.com/). `VercelReceiver` receives Slack requests over HTTP rather than Socket Mode, so Slack needs a public HTTPS URL for your local server.
+- A Slack workspace for testing where you can install apps.
 
-## Create and configure a local app
+## How Vercel's starters connect to the Slack CLI
 
-Steps for `slack create`, `slack env init`, `.slack/hooks.json`, and `manifest.json` tunnel URLs are documented in the Local Development PR.
+Each Next.js starter in [`vercel-labs/slack-bolt`](https://github.com/vercel-labs/slack-bolt/tree/main/examples) ships the same `.slack/hooks.json` and `next.config.ts`. The Slack CLI reads the hooks file, and Next.js reads the config file.
 
-## Run Next.js through the Slack CLI
+### Slack CLI hooks in .slack/hooks.json
 
-Steps for `slack run`, `allowedDevOrigins` in `next.config.ts`, `SLACK_SIGNING_SECRET`, and `slack manifest sync` are documented in the Local Development PR.
+`.slack/hooks.json` tells the Slack CLI how to run the project:
+
+```json title=".slack/hooks.json"
+{
+  "hooks": {
+    "get-hooks": "npx -q --no-install -p @slack/cli-hooks slack-cli-get-hooks",
+    "start": "npm run dev"
+  },
+  "config": {
+    "watch": {
+      "app": { "paths": [] }
+    }
+  }
+}
+```
+
+- **`get-hooks`:** Loads the default Bolt for JavaScript hooks from Slack's `@slack/cli-hooks` package.
+- **`start`:** Runs `npm run dev`, which starts `next dev`, whenever you run `slack run`.
+- **`config.watch.app.paths`:** Set to an empty array so the Slack CLI watches no app files and never restarts the server on edits. Next.js hot reloading applies your code changes instead.
+
+The [Slack CLI hooks reference](https://docs.slack.dev/tools/slack-cli/reference/hooks) documents every hook and watch option.
+
+### Tunnel hostname in next.config.ts
+
+Next.js blocks cross-origin requests to its development server unless the origin's hostname is listed in [`allowedDevOrigins`](https://nextjs.org/docs/app/api-reference/config/next-config-js/allowedDevOrigins). The starter's `next.config.ts` reads that hostname from `manifest.json`:
+
+```typescript title="next.config.ts"
+import type { NextConfig } from "next";
+import manifest from "./manifest.json" with { type: "json" };
+
+// Allow the specific tunnel in the local Slack manifest, not every ngrok user.
+const url = URL.parse(manifest.settings.event_subscriptions?.request_url);
+
+const nextConfig: NextConfig = {
+  allowedDevOrigins:
+    url?.protocol === "https:" &&
+    url.hostname !== "example.com" &&
+    !url.hostname.includes("*")
+      ? [url.hostname]
+      : [],
+};
+
+export default nextConfig;
+```
+
+The config allows one hostname, taken from `settings.event_subscriptions.request_url`, when all of these are true:
+
+- The URL uses `https:`.
+- The hostname isn't the `example.com` placeholder.
+- The hostname contains no `*` wildcard.
+
+Otherwise `allowedDevOrigins` stays empty. Restart `slack run` after you change the request URL so `next.config.ts` reads the new hostname.
+
+## Run the app with the Slack CLI
+
+These steps use the single-workspace `examples/nextjs` starter. The OAuth starters follow the same steps with the differences noted in each step.
+
+### 1. Create a project from a starter
+
+Create the project and initialize `.env` from `.env.example`:
+
+```bash
+slack login
+slack create my-slack-app -t vercel-labs/slack-bolt --subdir examples/nextjs
+cd my-slack-app
+slack env init
+```
+
+The Slack CLI installs the starter's dependencies, and `slack env init` creates `.env` from `.env.example`. Replace `examples/nextjs` with `examples/nextjs-oauth` for multi-workspace OAuth, or with `examples/nextjs-preview-deployments` for [preview deployment routing](/docs/preview-deployments).
+
+To add Slack CLI support to an existing copy of a starter, run `slack init` in the project directory. If you already installed a test app in Slack, link it before you start the server:
+
+```bash
+slack app link --environment local
+```
+
+### 2. Point the manifest at your tunnel
+
+Start the tunnel in a separate terminal:
+
+```bash
+ngrok http 3000
+```
+
+ngrok prints an HTTPS forwarding origin, such as `https://your-tunnel-hostname.ngrok-free.app`. In `manifest.json`, replace every `https://example.com` with that origin and keep each path:
+
+| Starter | Manifest URLs to update | Path to keep |
+| --- | --- | --- |
+| `examples/nextjs` | Slash command, event subscription, and interactivity URLs | `/api/slack/events` |
+| `examples/nextjs-oauth` | Slash command, OAuth redirect, and event subscription URLs | `/api/slack/events` and `/api/slack/oauth-redirect` |
+| `examples/nextjs-preview-deployments` | Slash command, OAuth redirect, event subscription, and interactivity URLs | `/api/slack/events` and `/api/slack/oauth-redirect` |
+
+### 3. Start the server and add the signing secret
+
+Run the app and select your test workspace when prompted:
+
+```bash
+slack run
+```
+
+The Slack CLI installs the app in the workspace and runs `npm run dev`. In another terminal, open the app's settings in your browser:
+
+```bash
+slack app settings
+```
+
+Copy the signing secret from **Basic Information** into `.env`, then stop and restart `slack run`:
+
+```bash title=".env"
+SLACK_SIGNING_SECRET=your_signing_secret_here
+SLACK_BOT_TOKEN=
+```
+
+Leave `SLACK_BOT_TOKEN` blank. The Slack CLI supplies the bot token while `slack run` is active.
+
+For the OAuth starters, also copy the client ID and client secret from **Basic Information**, and set the generated secrets and Upstash Redis values from the starter's [`.env.example`](https://github.com/vercel-labs/slack-bolt/blob/main/examples/nextjs-oauth/.env.example). After you restart `slack run`, open your tunnel's HTTPS URL in a browser and click **Add to Slack**. The Slack CLI install doesn't save an installation in Redis, so the OAuth callback must run once.
+
+<Callout type="warning">
+  The OAuth starter manifests enable token rotation, and Slack doesn't let you disable token rotation after you turn it on.
+</Callout>
+
+### 4. Sync manifest changes
+
+Preview the differences between `manifest.json` and the app in Slack, then apply them:
+
+```bash
+slack manifest diff
+slack manifest sync
+```
+
+When the tunnel hostname changes, update every URL in `manifest.json`, run `slack manifest sync`, and restart `slack run` so `next.config.ts` allows the new hostname.
+
+### 5. Verify the app in Slack
+
+Invite the app to a channel and run the starter's slash command:
+
+```text
+/bolt
+```
+
+Slack shows the acknowledgment `I'll send you a button in 10 seconds.` About 10 seconds later, the app posts a **Got it** button. Click **Got it** to replace the message with `Thanks for confirming!`. Mention the app in the channel to get a greeting.
+
+In the OAuth starter, `/bolt-oauth` sends a second reply about 10 seconds later. In the preview deployments starter, `/bolt-preview` shows the current deployment, your workspace ID, and your user ID.
+
+If Slack doesn't respond, run `slack app settings` and confirm that **Event Subscriptions** shows the request URL as verified.
+
+## Run the app without the Slack CLI
+
+Without the Slack CLI, create the project with `create-next-app`:
+
+```bash
+npx create-next-app@latest my-slack-app \
+  --example https://github.com/vercel-labs/slack-bolt/tree/main/examples/nextjs
+cd my-slack-app
+cp .env.example .env.local
+```
+
+Start your tunnel and update the `manifest.json` URLs as in step 2. [Create a Slack app](https://api.slack.com/apps/new) in your test workspace, paste `manifest.json` into **App Manifest**, save it, and install the app. In `.env.local`, set `SLACK_SIGNING_SECRET` from **Basic Information** and `SLACK_BOT_TOKEN` from **OAuth & Permissions**, then start Next.js:
+
+```bash
+npm run dev
+```
+
+## Local requests in the preview deployments starter
+
+The `examples/nextjs-preview-deployments` starter handles every local request in your development server. Its [`src/proxy.ts`](https://github.com/vercel-labs/slack-bolt/blob/main/examples/nextjs-preview-deployments/src/proxy.ts) returns `NextResponse.next()` when `VERCEL_ENV` isn't `production`, so local development never reads Global Config or routes to a Preview. Use a separate Slack app for local testing.
+
+## Next steps
+
+- [Receiver Reference](/docs/receiver) for `VercelReceiver` options and route handlers.
+- [Preview Deployments](/docs/preview-deployments) to route Slack commands to a Vercel Preview.
+- [Production](/docs/production) to deploy the app to a stable domain.
+- [Slack Bolt for JavaScript docs](https://docs.slack.dev/tools/bolt-js/) for listeners, middleware, and Block Kit.
