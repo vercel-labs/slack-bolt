@@ -71,7 +71,7 @@ const capabilities = [
     id: "preview",
     title: "Preview deployment routing",
     description:
-      "Route signed slash commands and block actions from Production to a Vercel Preview Deployment using Global Config and OIDC Trusted Sources.",
+      "Route signed events, interactions, and slash commands from Production to a Vercel Preview Deployment using Global Config and OIDC Trusted Sources.",
   },
   {
     id: "production",

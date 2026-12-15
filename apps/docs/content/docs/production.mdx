@@ -1,9 +1,9 @@
 ---
 title: Deploy a Slack Bolt app to Production on Vercel
 navTitle: Production
-description: Deploy single-workspace and multi-workspace OAuth Slack Bolt apps to Vercel Production with Deployment Protection, environment variables, and function duration limits.
+description: Deploy single-workspace and multi-workspace OAuth Slack Bolt apps to Vercel Production with environment variables, OAuth routes, Deployment Protection settings, and function duration limits.
 type: guide
-summary: How to deploy @vercel/slack-bolt apps to Vercel Production, configure OAuth routes and Redis storage, bypass Deployment Protection for Slack, and verify delivery.
+summary: How to deploy @vercel/slack-bolt apps to Vercel Production, set environment variables, wire OAuth routes, keep Slack requests reachable past Deployment Protection, and verify delivery.
 prerequisites:
   - /docs/receiver
 related:
@@ -11,16 +11,197 @@ related:
   - /docs/preview-deployments
 ---
 
-You can deploy a single-workspace or multi-workspace OAuth Slack Bolt app to Vercel Production using a dedicated Production Slack app pointing at your stable domain.
+Deploy a single-workspace or multi-workspace OAuth Slack Bolt app to Vercel Production, then point a dedicated Production Slack app at your stable HTTPS domain. `VercelReceiver` from `@vercel/slack-bolt` handles Slack requests in Vercel Functions, so the same code you run locally serves Production.
 
-## Configure environment variables and OAuth routes
+## Prerequisites
 
-Steps for single-workspace (`SLACK_SIGNING_SECRET`, `SLACK_BOT_TOKEN`) and multi-workspace OAuth (`receiver.GET` on `/api/slack/install` and `/api/slack/oauth-redirect`, encrypted Upstash Redis store) are documented in the Production PR.
+- A Vercel project connected to your repository through [Git](https://vercel.com/docs/git) or deployed with the [Vercel CLI](https://vercel.com/docs/cli/deploy).
+- A dedicated Production Slack app, separate from the app your local tunnel uses. Keep your tunnel URLs in the local app's manifest and edit a copy for Production.
+- For multi-workspace OAuth apps, an [Upstash Redis](https://console.upstash.com/) database with its REST URL and read/write REST token.
 
-## Allow Slack requests past Deployment Protection
+## Set Production environment variables
 
-Steps for keeping Production Slack routes reachable without Vercel login and using Protection Bypass for Automation when needed are documented in the Production PR.
+Set every variable for the Production environment before you deploy. Vercel applies environment variable changes to new deployments only, so redeploy after you change a value.
 
-## Verify production delivery and function limits
+Add each variable in your project's **Environment Variables** settings or with the Vercel CLI:
 
-Steps for verifying `/bolt` or `/bolt-oauth`, checking `waitUntil` duration limits, and resolving Vercel-side `302`, `401`, and `404` delivery errors are documented in the Production PR.
+```bash
+vercel env add SLACK_SIGNING_SECRET production
+```
+
+### Single-workspace apps
+
+The [single-workspace starter](https://github.com/vercel-labs/slack-bolt/tree/main/examples/nextjs) reads two variables.
+
+| Variable | Value |
+| --- | --- |
+| `SLACK_SIGNING_SECRET` | Signing secret from **Basic Information** in your Production Slack app. `VercelReceiver` reads it by default. |
+| `SLACK_BOT_TOKEN` | Bot user OAuth token from **OAuth & Permissions** after you install the Production Slack app. |
+
+### Multi-workspace OAuth apps
+
+The [multi-workspace OAuth starter](https://github.com/vercel-labs/slack-bolt/tree/main/examples/nextjs-oauth) reads seven variables.
+
+| Variable | Value |
+| --- | --- |
+| `SLACK_SIGNING_SECRET` | Signing secret from **Basic Information** under **App Credentials**. |
+| `SLACK_CLIENT_ID` | Client ID from **Basic Information** under **App Credentials**. |
+| `SLACK_CLIENT_SECRET` | Client secret from **Basic Information** under **App Credentials**. |
+| `SLACK_STATE_SECRET` | Generated secret that signs Bolt's OAuth `state` parameter. |
+| `TOKEN_ENCRYPTION_SECRET` | Generated secret that encrypts stored installations. |
+| `UPSTASH_REDIS_REST_URL` | REST URL of your Upstash Redis database. |
+| `UPSTASH_REDIS_REST_TOKEN` | Read/write REST token of your Upstash Redis database. |
+
+Generate `SLACK_STATE_SECRET` and `TOKEN_ENCRYPTION_SECRET` independently by running this command twice:
+
+```bash
+openssl rand -hex 32
+```
+
+Each run prints a 64-character hexadecimal string. Keep both secrets private and identical across every Production instance.
+
+`src/bolt/app.ts` in the OAuth starter throws at import if `SLACK_CLIENT_ID`, `SLACK_CLIENT_SECRET`, or `SLACK_STATE_SECRET` is unset, and [`src/lib/installation-store.ts`](https://github.com/vercel-labs/slack-bolt/blob/main/examples/nextjs-oauth/src/lib/installation-store.ts) throws if `TOKEN_ENCRYPTION_SECRET` is unset.
+
+<Callout type="warning">
+  Changing `TOKEN_ENCRYPTION_SECRET` or `SLACK_CLIENT_ID` makes every stored installation unreadable, because the starter derives its encryption key from both values. Each workspace then has to install the app again.
+</Callout>
+
+## Wire OAuth routes for multi-workspace apps
+
+A multi-workspace app needs three Next.js App Router routes. Each route file re-exports a handler from `src/bolt/app.ts`, which ends with `export const { GET, POST } = receiver;`.
+
+| Route file | Export | Path | Purpose |
+| --- | --- | --- | --- |
+| `src/app/api/slack/install/route.ts` | `GET` | `/api/slack/install` | Starts Bolt's OAuth flow and redirects to Slack. |
+| `src/app/api/slack/oauth-redirect/route.ts` | `GET` | `/api/slack/oauth-redirect` | Verifies the OAuth state and exchanges the code for tokens. |
+| `src/app/api/slack/events/route.ts` | `POST` | `/api/slack/events` | Receives slash commands and events. |
+
+```typescript title="src/app/api/slack/install/route.ts"
+export { GET } from "@/bolt/app";
+```
+
+```typescript title="src/app/api/slack/oauth-redirect/route.ts"
+export { GET } from "@/bolt/app";
+```
+
+```typescript title="src/app/api/slack/events/route.ts"
+export { POST } from "@/bolt/app";
+```
+
+### Match route paths to `installerOptions` exactly
+
+The Next.js route paths for `GET` must equal `installerOptions.installPath` and `installerOptions.redirectUriPath`, including trailing slashes. `VercelReceiver` passes `GET` paths to Bolt unchanged, and Bolt returns `404` for a `GET` path that matches neither option. `VercelReceiver` rewrites every `POST` to Bolt's `/slack/events` endpoint, so the events route can live at any path. Export `POST` only from Slack routes, because `VercelReceiver` treats every `POST` as a Slack request.
+
+The OAuth starter sets both paths on `VercelReceiver`, not on `App`:
+
+```typescript title="src/bolt/app.ts"
+const receiver = new VercelReceiver({
+  clientId,
+  clientSecret,
+  stateSecret,
+  installationStore,
+  scopes: manifest.oauth_config.scopes.bot,
+  installerOptions: {
+    directInstall: true,
+    installPath: "/api/slack/install",
+    redirectUriPath: "/api/slack/oauth-redirect",
+  },
+});
+```
+
+Without `installerOptions`, Bolt expects `/slack/install` and `/slack/oauth_redirect`, which do not match the starter's Next.js routes.
+
+### Start installs on the Production domain
+
+Start **Add to Slack** on the exact Production HTTPS domain listed in your manifest's `redirect_urls`. Bolt sets a signed `slack-app-oauth-state` cookie on `/api/slack/install` with the `Secure` attribute and no `Domain` attribute, so the browser returns it only to the same HTTPS host.
+
+Link to `/api/slack/install` with a plain `<a>` element, as the starter's `src/app/page.tsx` does, so Next.js never prefetches the OAuth endpoint:
+
+```tsx title="src/app/page.tsx"
+<a className="primary" href="/api/slack/install">
+  Add to Slack
+</a>
+```
+
+See [`src/lib/installation-store.ts`](https://github.com/vercel-labs/slack-bolt/blob/main/examples/nextjs-oauth/src/lib/installation-store.ts) for the starter's encrypted Upstash Redis `InstallationStore` implementation, and read [Slack's Bolt OAuth guide](https://docs.slack.dev/tools/bolt-js/concepts/authenticating-oauth/) for OAuth scopes, token rotation, and distribution requirements.
+
+## Deploy and verify Production reachability
+
+Deploy to Production and make sure your Production domain is reachable before Slack tries to verify your Request URL.
+
+1. Deploy with a Git push to your Production branch, with `vercel --prod`, or with the starter's **Deploy to Vercel** button:
+
+   ```bash
+   vercel --prod
+   ```
+
+2. Configure [Deployment Protection](https://vercel.com/docs/deployment-protection) so your Production domain does not require a Vercel login.
+
+   | Protection scope | Production domains | Effect on Slack requests |
+   | --- | --- | --- |
+   | Standard Protection | Public | Slack reaches your Production domain. |
+   | All Deployments | Protected | Slack requests stop at Deployment Protection. |
+
+   With Vercel Authentication enabled on a protected URL, Vercel answers Slack's request with a `302` redirect to `https://vercel.com/sso-api` and never invokes your Vercel Function. Use Standard Protection or turn off protection for the Production domain assigned to the project. For routing Slack traffic to protected Preview Deployments, see [Preview Deployments](/docs/preview-deployments).
+
+3. Verify reachability with an unsigned `POST` before updating Slack:
+
+   ```bash
+   curl -s -o /dev/null -w "%{http_code}\n" -X POST https://your-production-domain.com/api/slack/events
+   ```
+
+   The command prints `401` when the request reaches `VercelReceiver` (Bolt rejects the missing Slack signature) and `302` when Deployment Protection intercepts it.
+
+## Connect your Production Slack app
+
+<Callout type="warning">
+  The OAuth starter's manifest sets `token_rotation_enabled` to `true`. Slack does not allow disabling token rotation after you enable it, so confirm this setting under **OAuth & Permissions** before the first install.
+</Callout>
+
+1. Copy your `manifest.json` for Production and replace the origin in every URL with your stable Production origin, such as `https://your-production-domain.com`, with no trailing slash. Keep each path.
+2. Paste the Production copy into Slack's **App Manifest** for your Production Slack app and save it.
+3. Under **Event Subscriptions**, confirm that Slack verified the Request URL.
+
+Update these manifest fields to the Production origin:
+
+| Manifest field | Single-workspace path | OAuth starter path |
+| --- | --- | --- |
+| `features.slash_commands[].url` | `/api/slack/events` | `/api/slack/events` |
+| `settings.event_subscriptions.request_url` | `/api/slack/events` | `/api/slack/events` |
+| `settings.interactivity.request_url` | `/api/slack/events` | Not used in `examples/nextjs-oauth` (kept on `/api/slack/events` in the [Preview Deployments](/docs/preview-deployments) starter) |
+| `oauth_config.redirect_urls` | Not used | `/api/slack/oauth-redirect` |
+
+Never point a Production Slack app at a tunnel or Preview URL. A tunnel URL stops working when the tunnel closes, and Preview URLs change with every deployment.
+
+## Set function duration for background work
+
+By default (`processBeforeResponse: false`), `VercelReceiver` returns HTTP `200` as soon as your handler calls `ack()` so the response can meet Slack's 3-second requirement. `VercelReceiver` registers the `processEvent` work with [`waitUntil`](https://vercel.com/docs/functions/functions-api-reference/vercel-functions-package#waituntil), so processing after `ack()` can continue until it finishes or reaches the Vercel Function's [maximum duration](https://vercel.com/docs/functions/configuring-functions/duration). Vercel cancels unfinished `waitUntil` work when the function times out.
+
+With Fluid compute, the default maximum duration is 300s on every plan, which is also the Hobby maximum. On Pro and Enterprise plans, set `maxDuration` in the route file to raise the limit up to 800s:
+
+```typescript title="src/app/api/slack/events/route.ts"
+export { POST } from "@/bolt/app";
+
+export const maxDuration = 800;
+```
+
+Both starters create `App` with `deferInitialization: true`. For a single-workspace app with a `token`, deferred initialization avoids calling Slack's `auth.test` method at module import time. `VercelReceiver` runs `app.init()` on the first event and shares that call across concurrent requests during a cold start.
+
+## Verify Production delivery
+
+Slack's Request URL verification does not initialize a deferred app, so test a real command in your Production Slack app.
+
+### Verify a single-workspace app
+
+1. Invite the Production Slack app to a channel.
+2. Run `/bolt`. Slack shows an immediate acknowledgment, then a **Got it** button about 10 seconds later.
+3. Click **Got it**. Slack replaces the message with a confirmation.
+4. Mention the app in the channel. The app replies with a greeting.
+
+### Verify a multi-workspace OAuth app
+
+1. Open `https://your-production-domain.com` in your browser.
+2. Click **Add to Slack** and approve access in Slack.
+3. Run `/bolt-oauth`. Slack shows an immediate acknowledgment, then a reply that starts with "The 10 seconds are up" about 10 seconds later.
+
+For Bolt listener, middleware, and Slack API behavior, see the [Slack Bolt for JavaScript documentation](https://docs.slack.dev/tools/bolt-js/).

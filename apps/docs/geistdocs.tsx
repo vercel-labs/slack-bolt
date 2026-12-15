@@ -40,7 +40,7 @@ export const nav = [
 export const suggestions = [
   "How does VercelReceiver use waitUntil after ack()?",
   "How do I run a Next.js Slack Bolt app with the Slack CLI?",
-  "How do I route Slack slash commands to a Preview Deployment?",
+  "How do I route Slack events and commands to a Preview Deployment?",
   "How do I wire OAuth routes with receiver.GET in Next.js?",
 ];
 
@@ -61,7 +61,7 @@ export const agent = {
     useCases: [
       "Run Slack Bolt HTTPReceiver apps on Vercel Functions using VercelReceiver and waitUntil",
       "Develop Next.js Slack Bolt apps locally with the Slack CLI and ngrok",
-      "Route Slack slash commands and block actions from Production to Vercel Preview Deployments",
+      "Route Slack events, interactions, and slash commands from Production to Vercel Preview Deployments",
       "Deploy single-workspace and multi-workspace OAuth Slack Bolt apps to Vercel Production",
     ],
   },
