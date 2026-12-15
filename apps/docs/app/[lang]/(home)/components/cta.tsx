@@ -1,24 +1,18 @@
 import { Button } from "@vercel/geistdocs/components/button";
 import DynamicLink from "fumadocs-core/dynamic-link";
 
-interface CTAProps {
-  cta: string;
-  href: string;
-  title: string;
-}
-
-export const CTA = ({ title, href, cta }: CTAProps) => (
-  <section className="flex @min-[768px]:flex-row flex-col items-center @min-[768px]:justify-between gap-4 py-10">
-    <h2 className="@min-[768px]:text-left text-center font-[450]! @min-[640px]:text-heading-40 text-gray-1000 text-heading-32 tracking-tighter">
-      {title}
+export const CTA = () => (
+  <section className="flex flex-col gap-4 py-10 md:flex-row md:items-center md:justify-between">
+    <h2 className="text-heading-20 sm:text-heading-24 md:text-heading-32 lg:text-heading-40">
+      Create your first Slack app today.
     </h2>
     <Button
       Component={DynamicLink}
-      className="w-fit rounded-full"
-      href={`/[lang]${href}`}
+      className="h-10 w-fit rounded-full"
+      href="/[lang]/docs"
       size="large"
     >
-      {cta}
+      Get started
     </Button>
   </section>
 );

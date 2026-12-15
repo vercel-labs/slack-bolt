@@ -9,7 +9,7 @@ interface HeroProps {
 }
 
 export const Hero = ({ badge, title, description, children }: HeroProps) => (
-  <section className="mt-(--fd-nav-height) space-y-6 px-4 @min-[640px]:pt-24 pt-16 pb-16 text-center">
+  <section className="mt-(--fd-nav-height) space-y-6 pt-24 pb-32 text-center sm:pt-32">
     <div className="mx-auto w-full max-w-4xl space-y-5">
       {badge ? (
         <Badge className="rounded-full" contrast="low" variant="gray">
@@ -17,10 +17,13 @@ export const Hero = ({ badge, title, description, children }: HeroProps) => (
           <p>{badge}</p>
         </Badge>
       ) : null}
-      <h1 className="text-balance text-center font-[450]! @min-[1280px]:text-6xl! @min-[640px]:text-5xl! text-[40px]! leading-[1.1] tracking-tighter">
+      <h1 className="text-balance text-center text-heading-40 sm:text-heading-48 xl:text-heading-64">
         {title}
       </h1>
-      <p className="mx-auto max-w-3xl text-balance @min-[640px]:text-xl text-gray-900 leading-relaxed">
+      <p className="mx-auto max-w-3xl text-balance text-copy-18 text-gray-900 leading-relaxed">
+        <span className="inline-block rounded-sm border border-gray-alpha-400 bg-gray-100 px-2 py-0 font-mono text-base">
+          VercelReceiver
+        </span>{" "}
         {description}
       </p>
     </div>

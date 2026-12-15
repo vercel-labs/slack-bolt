@@ -1,3 +1,10 @@
+import { CodeBlock } from "@vercel/geistdocs/components/code-block";
+import {
+  CodeBlockTab,
+  CodeBlockTabs,
+  CodeBlockTabsList,
+  CodeBlockTabsTrigger,
+} from "@vercel/geistdocs/components/code-block-tabs";
 import {
   CommandPromptContent,
   CommandPromptCopy,
@@ -15,12 +22,12 @@ import { config } from "@/lib/geistdocs/config";
 import { getLocalizedPath } from "@/lib/geistdocs/public-path";
 import { CTA } from "./components/cta";
 import { Hero } from "./components/hero";
-import { OneTwoSection } from "./components/one-two-section";
-import { TextGridSection } from "./components/text-grid-section";
+import { Previews } from "./components/previews";
 
-const title = "Slack Bolt on Vercel";
-const description =
-  "Run Slack Bolt apps on Vercel Functions with waitUntil lifecycle tracking, Slack CLI support, preview deployments, and production hosting.";
+const title = "Deploy Slack Bolt on Vercel";
+const lede =
+  "brings immediate replies, work that finishes after the answer, and previews to Bolt for JavaScript. Build Slack apps that can answer right away, finish after the reply, and be tested in Slack before they go live.";
+const description = `VercelReceiver ${lede}`;
 
 export const generateMetadata = async ({
   params,
@@ -54,30 +61,76 @@ export const generateMetadata = async ({
   };
 };
 
-const capabilities = [
+const APP_SETUP = `import { App } from "@slack/bolt";
+import { VercelReceiver } from "@vercel/slack-bolt";
+
+const receiver = new VercelReceiver();
+const app = new App({
+  receiver,
+  token: process.env.SLACK_BOT_TOKEN,
+});
+
+app.command("/hello", async ({ ack, respond }) => {
+  await ack("Working on it...");
+  await respond("Hello from Vercel Functions.");
+});
+
+`;
+
+const FRAMEWORKS = [
   {
-    id: "receiver",
-    title: "VercelReceiver for Bolt",
-    description:
-      "Extend Bolt's HTTPReceiver on Vercel Functions, export POST and GET handlers, and keep processEvent work running after ack() with waitUntil.",
+    value: "next",
+    label: "Next.js",
+    title: "src/app/api/slack/events/route.ts",
+    code: `${APP_SETUP}export const { POST } = receiver;
+`,
   },
   {
-    id: "local",
-    title: "Local Slack CLI workflow",
-    description:
-      "Run Next.js with slack run. An HTTPS tunnel forwards Slack requests to your local server.",
+    value: "hono",
+    label: "Hono",
+    title: "src/index.ts",
+    code: `import { Hono } from "hono";
+${APP_SETUP}const api = new Hono();
+
+api.post("/api/slack/events", (c) => receiver.fetch(c.req.raw));
+
+export default api;
+`,
   },
   {
-    id: "preview",
-    title: "Preview deployment routing",
-    description:
-      "Route signed events, interactions, and slash commands from Production to a Vercel Preview Deployment using Global Config and OIDC Trusted Sources.",
+    value: "sveltekit",
+    label: "SvelteKit",
+    title: "src/routes/api/slack/events/+server.ts",
+    code: `${APP_SETUP}export const POST = ({ request }) => receiver.fetch(request);
+`,
   },
   {
-    id: "production",
-    title: "Production hosting and OAuth",
-    description:
-      "Deploy single-workspace or multi-workspace OAuth apps with encrypted Redis installation storage and Deployment Protection configured for Slack.",
+    value: "express",
+    label: "Express",
+    title: "src/routes/slack.ts",
+    code: `import { app } from "../app";
+import { receiver } from "./lib/bolt";
+import { toWebRequest } from "./lib/http";
+
+app.post("/api/slack/events", async (req, res, next) => {
+  try {
+    const response = await receiver.fetch(toWebRequest(req));
+    res.status(response.status).send(await response.text());
+  } catch (error) {
+    next(error);
+  }
+});
+`,
+  },
+  {
+    value: "nuxt",
+    label: "Nuxt",
+    title: "server/api/slack/events.ts",
+    code: `import { defineEventHandler, toWebRequest } from "h3";
+${APP_SETUP}export default defineEventHandler((event) =>
+  receiver.fetch(toWebRequest(event)),
+);
+`,
   },
 ];
 
@@ -85,12 +138,10 @@ const COMMAND_INSTALL = "pnpm add @slack/bolt @vercel/slack-bolt";
 const COMMAND_STARTER =
   "slack create my-slack-app -t vercel-labs/slack-bolt --subdir examples/nextjs";
 
-const HomePage = async ({ params }: PageProps<"/[lang]">) => {
-  const { lang } = await params;
-
+const HomePage = async () => {
   return (
     <div className="mx-auto w-full max-w-[1448px] px-4 sm:px-6">
-      <Hero description={description} title={title}>
+      <Hero description={lede} title={title}>
         <CommandPromptRoot defaultValue="install">
           <CommandPromptList>
             <CommandPromptTrigger className="min-w-[96px]" value="install">
@@ -121,50 +172,48 @@ const HomePage = async ({ params }: PageProps<"/[lang]">) => {
           </CommandPromptSurface>
         </CommandPromptRoot>
       </Hero>
-      <div className="flex flex-col">
-        <TextGridSection
-          className="@min-[640px]:mt-16 mt-12"
-          data={capabilities}
-          description="@vercel/slack-bolt handles the receiver and Vercel lifecycle while Slack's Bolt SDK handles listeners, middleware, and Block Kit."
-          title="Focused on the Vercel layer"
-        />
-        <OneTwoSection
-          className="@min-[640px]:mt-16 mt-12"
-          description="Read the full documentation or fetch Markdown endpoints directly from a coding agent."
-          title="Built for developers and coding agents"
-        >
-          <ul className="grid w-full max-w-3xl gap-4 justify-self-end rounded-lg border bg-background-100 p-6 text-gray-900">
-            <li>
-              <a
-                className="underline"
-                href={getLocalizedPath(lang, "/docs/receiver")}
-              >
-                /docs/receiver
-              </a>{" "}
-              documents VercelReceiver, VercelReceiverOptions, and request mapping.
-            </li>
-            <li>
-              <a
-                className="underline"
-                href={getLocalizedPath(lang, "/docs/preview-deployments")}
-              >
-                /docs/preview-deployments
-              </a>{" "}
-              covers Production-to-Preview routing with Global Config.
-            </li>
-            <li>
-              <a
-                className="underline"
-                href={getLocalizedPath(lang, "/llms.txt")}
-              >
-                /llms.txt
-              </a>{" "}
-              serves the complete documentation corpus as Markdown.
-            </li>
-          </ul>
-        </OneTwoSection>
-        <CTA cta="Read the docs" href="/docs" title="Start with @vercel/slack-bolt" />
-      </div>
+      <section className="grid grid-cols-12 gap-y-12 py-8 sm:py-12 md:gap-x-8">
+        <div className="col-span-12 flex flex-col gap-2 md:col-span-5">
+          <h2 className="text-heading-20 sm:text-heading-24 md:text-heading-32 lg:text-heading-40">
+            Universally Compatible
+          </h2>
+          <p className="text-gray-900 text-lg md:mt-4">
+            Pass{" "}
+            <code className="rounded-md bg-background-200 px-1 py-px font-mono text-[0.875em] text-gray-1000">
+              VercelReceiver
+            </code>{" "}
+            to your Bolt App. It handles the Vercel lifecycle. Slack's Bolt
+            SDK handles listeners, middleware, and Block Kit.
+          </p>
+        </div>
+        <div className="col-span-12 md:col-span-7">
+          <CodeBlockTabs defaultValue="next">
+            <CodeBlockTabsList>
+              {FRAMEWORKS.map((framework) => (
+                <CodeBlockTabsTrigger
+                  key={framework.value}
+                  value={framework.value}
+                >
+                  {framework.label}
+                </CodeBlockTabsTrigger>
+              ))}
+            </CodeBlockTabsList>
+            {FRAMEWORKS.map((framework) => (
+              <CodeBlockTab key={framework.value} value={framework.value}>
+                <CodeBlock
+                  className="my-0"
+                  language="typescript"
+                  title={framework.title}
+                >
+                  {framework.code}
+                </CodeBlock>
+              </CodeBlockTab>
+            ))}
+          </CodeBlockTabs>
+        </div>
+      </section>
+      <Previews />
+      <CTA />
     </div>
   );
 };

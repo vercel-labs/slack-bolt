@@ -1,7 +1,7 @@
 ---
-title: Slack Bolt on Vercel
+title: Deploy Slack Bolt on Vercel
 navTitle: Overview
-description: Run Slack Bolt apps on Vercel Functions with waitUntil lifecycle tracking, Slack CLI support, preview deployments, and production hosting.
+description: VercelReceiver brings immediate replies, work that finishes after the answer, and previews to Bolt for JavaScript. Build Slack apps that can answer right away, finish after the reply, and be tested in Slack before they go live.
 type: overview
 summary: Overview of @vercel/slack-bolt, what Vercel owns versus what Slack owns, installation, minimal Next.js setup, and starter examples.
 related:
@@ -11,9 +11,9 @@ related:
   - /docs/production
 ---
 
-`@vercel/slack-bolt` runs Slack Bolt for JavaScript apps on [Vercel Functions](https://vercel.com/docs/functions) without starting an HTTP server. Its `VercelReceiver` class extends Bolt's `HTTPReceiver`, adapts Web `Request` objects for Bolt, and registers `processEvent` work with Vercel's [`waitUntil`](https://vercel.com/docs/functions/functions-api-reference/vercel-functions-package#waituntil) so processing after `ack()` can continue up to the function's duration limit.
+`VercelReceiver` brings immediate replies, work that finishes after the answer, and previews to Bolt for JavaScript. Build Slack apps that can answer right away, finish after the reply, and be tested in Slack before they go live.
 
-These docs cover the receiver, local Slack CLI integration, preview deployments, and production hosting on Vercel. Slack owns Bolt itself, so read the [Slack Bolt for JavaScript documentation](https://docs.slack.dev/tools/bolt-js/) for listeners, middleware, Block Kit, and Slack APIs.
+These guides cover local development, preview deployments, and production. For listeners, messages, and Block Kit, see the [Slack Bolt for JavaScript documentation](https://docs.slack.dev/tools/bolt-js/).
 
 ## Install @vercel/slack-bolt
 

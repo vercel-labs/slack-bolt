@@ -12,7 +12,7 @@ export const Logo = () => (
   </span>
 );
 
-export const logoHref = "/docs";
+export const logoHref = "/";
 
 export const github = {
   branch: "main",
