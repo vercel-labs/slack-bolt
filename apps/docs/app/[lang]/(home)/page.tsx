@@ -81,8 +81,7 @@ const capabilities = [
   },
 ];
 
-const COMMAND_INSTALL =
-  "pnpm add --save-exact @slack/bolt @vercel/slack-bolt@2.0.0-rc.1";
+const COMMAND_INSTALL = "pnpm add @slack/bolt @vercel/slack-bolt";
 const COMMAND_STARTER =
   "slack create my-slack-app -t vercel-labs/slack-bolt --subdir examples/nextjs";
 
