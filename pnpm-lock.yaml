@@ -60,6 +60,9 @@ importers:
         specifier: 19.3.1
         version: 19.3.1(react@19.3.1)
     devDependencies:
+      '@slack/cli-hooks':
+        specifier: ^2.0.0
+        version: 2.0.0
       '@types/node':
         specifier: 26.6.12
         version: 26.6.12
@@ -100,6 +103,9 @@ importers:
         specifier: 19.3.1
         version: 19.3.1(react@19.3.1)
     devDependencies:
+      '@slack/cli-hooks':
+        specifier: ^2.0.0
+        version: 2.0.0
       '@types/node':
         specifier: 26.6.12
         version: 26.6.12
@@ -146,6 +152,9 @@ importers:
         specifier: 19.3.1
         version: 19.3.1(react@19.3.1)
     devDependencies:
+      '@slack/cli-hooks':
+        specifier: ^2.0.0
+        version: 2.0.0
       '@types/node':
         specifier: 26.6.12
         version: 26.6.12
@@ -1383,6 +1392,11 @@ packages:
       '@types/express': ^5.0.0
       undici: ^7.28.0 || ^8.0.0
 
+  '@slack/cli-hooks@2.0.0':
+    resolution: {integrity: sha512-VLxGqJZwbrH3S+ovRhqlrcrKWHRDJtn3toraZKAcLaPqca5CgqTa/PmiCvCq3uUowiFw9B7FOB0y3ikQoDppTw==}
+    engines: {node: '>= 20', npm: '>=9.6.4'}
+    hasBin: true
+
   '@slack/logger@5.0.0':
     resolution: {integrity: sha512-VGXhmmgsAo9shdQYh4tFDndd+7nsgp0Y5h0UPDaUp8K359pBasI6YdkMqFW3mCOxLQkq09qj7o7cq6f3DuXcJQ==}
     engines: {node: '>= 20', npm: '>=9.6.4'}
@@ -2373,6 +2387,9 @@ packages:
   mimic-fn@2.1.0:
     resolution: {integrity: sha512-OqbOk5oEQeAZ8WXWydlu9HJjz9WVdEIvamMCcXmuqUYjTknH/sqsWvhQ3vgwKFRR1HpjvNBKQ37nbJgYzGqGcg==}
     engines: {node: '>=6'}
+
+  minimist@1.2.8:
+    resolution: {integrity: sha512-2yyAR8qBkN3YuheJanUpWC5U3bb5osDywNB8RzDVlDwDHbocAJveqqj1u8+SVD7jkWT4yvsHCpWqqWqAxb0zCA==}
 
   mri@1.2.0:
     resolution: {integrity: sha512-tzzskb3bG8LvYGFF/mDTpq3jpI6Q9wc3LEmBaghu+DdCssd1FakN7Bc0hVNmEyGq1bq3RgfkCb3cmQLpNPOroA==}
@@ -3943,6 +3960,11 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
+  '@slack/cli-hooks@2.0.0':
+    dependencies:
+      minimist: 1.2.8
+      semver: 7.8.6
+
   '@slack/logger@5.0.0':
     dependencies:
       '@types/node': 26.6.12
@@ -4834,6 +4856,8 @@ snapshots:
       mime-db: 1.54.0
 
   mimic-fn@2.1.0: {}
+
+  minimist@1.2.8: {}
 
   mri@1.2.0: {}
 
