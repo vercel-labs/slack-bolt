@@ -30,28 +30,37 @@ Preview routing runs on top of a working Production OAuth app. Before you start,
   Preview Deployments read and write the same encrypted Slack installations as Production. When Slack rotates a bot token, a Preview Deployment saves the new token to the shared Redis database. Only deploy trusted code to Previews, use a dedicated Slack app and Redis database for preview testing, and keep customer installations in a separate Vercel project.
 </Callout>
 
-## What routes to a Preview and what stays on Production
+## How requests route to a Preview
 
-The Production proxy in `src/proxy.ts` inspects signed `POST /api/slack/events` requests with a `content-type` of `application/x-www-form-urlencoded` or `application/json` (including charset parameters on JSON). It doesn't allowlist specific event or interaction types.
+Every Slack webhook still lands at your Production `/api/slack/events` endpoint. When `VERCEL_ENV` is `production`, the Next.js Proxy in `src/proxy.ts` verifies the Slack signature on the raw body, extracts the installation workspace and acting user, and looks up `slackPreviews` in Global Config to pick a **User preview**, a **Team default preview**, or **Production**.
 
-| Delivery | Route key |
-| --- | --- |
-| [Events API callbacks](https://docs.slack.dev/apis/events-api) (`event_callback`) | The workspace Bolt authorizes for (`authorizations[0].team_id`, falling back to `team_id`), and `event.user` when it is a user ID string. The router doesn't substitute the installer, the author of a reacted-to message, or nested user fields for the actor. |
-| [Interactions](https://docs.slack.dev/reference/interaction-payloads) (`block_actions`, shortcuts, `view_submission`, `view_closed`, external select options) | Installation workspace (`view.app_installed_team_id` for modal submissions and closes, falling back to `team.id`) and acting user (`user.id`). |
-| Slash commands | `team_id` and `user_id` from the form body. |
-| Deliveries without a user, and `app_rate_limited` notices | Workspace `default` only. |
+<PreviewRoutingDiagram />
 
-These requests stay on Production, where `VercelReceiver` handles them directly:
+The proxy inspects signed `POST /api/slack/events` requests with a `content-type` of `application/x-www-form-urlencoded` or `application/json` (including charset parameters on JSON) and doesn't allowlist specific event or interaction types.
 
-- **Endpoint verification:** Events API `url_verification` challenges and Slack's SSL check (`ssl_check=1`), along with unsigned or non-`POST` requests and other content types.
-- **Installation lifecycle:** `app_uninstalled` and `tokens_revoked` events, so Production's `app_uninstalled` listener removes the workspace installation from Redis.
-- **Org-wide installs and deliveries without a workspace ID:** Requests with `is_enterprise_install` set to `true` or no installation `team_id`, because the starter supports workspace installations only.
+### What routes where
+
+| Request group | Examples | Where it goes |
+| --- | --- | --- |
+| **Commands and interactions** | Slash commands, [`block_actions`](https://docs.slack.dev/reference/interaction-payloads), shortcuts (`shortcut`, `message_action`), modals (`view_submission`, `view_closed`), external select lookups (`block_suggestion`, `dialog_suggestion`) | User preview, else team default, else Production |
+| **User-driven events** | Messages and reactions (`message`, `app_mention`, `app_home_opened`, `reaction_added`, `member_joined_channel`), user and file events (`team_join`, `user_change`, `user_status_changed`, `file_shared`, `file_created`, `file_public`), edits and deletes (`message_changed`, `message_deleted`), AI assistant events (`assistant_thread_started`, `assistant_thread_context_changed`) | User preview, else team default, else Production |
+| **Workspace events (no user)** | `channel_created`, `app_rate_limited`, and any `event_callback` with no acting user field | Team default, else Production |
+| **Install lifecycle** | `app_uninstalled`, `tokens_revoked` | Production only, so Production removes the Redis install record cleanly |
+| **Checks and org-wide installs** | `url_verification`, `ssl_check=1`, unsigned or non-`POST` requests, other content types, Enterprise Grid org-wide installs (`is_enterprise_install: true` or no `team_id`), OAuth `GET` routes | Production only, because there is no single-workspace route or the flow must finish on Production |
+
+How the proxy extracts the route key from each eligible request:
+
+- **Commands and interactions:** Installation workspace from `team_id`, `team.id`, or `view.app_installed_team_id` (for modal submissions and closes), and acting user from `user_id` or `user.id`.
+- **[Events API callbacks](https://docs.slack.dev/apis/events-api):** Installation workspace from `authorizations[0].team_id` (falling back to `team_id`), and acting user from `event.user`, `event.user.id`, `event.user_id`, `event.message.edited.user`, `event.message.user`, `event.previous_message.user`, or `event.assistant_thread.user_id`.
+- **Explicit non-actors:** Reactions route by the person who reacted (`event.user`), not the message author (`event.item_user`). The router never substitutes the installer (`authorizations[0].user_id`) for an acting user.
 
 Because `app_rate_limited` arrives without an inner `event`, Bolt verifies its signature but doesn't dispatch it to an ordinary event listener. In `src/bolt/app.ts`, `PreviewApp` extends `App` and overrides `processEvent` to call `event.ack()` and log a warning on whichever deployment the workspace `default` selects.
 
 Routing doesn't add Slack scopes, event subscriptions, or Bolt listeners. The starter's `manifest.json` subscribes only to `app_uninstalled`. To test another event or interaction on a Preview, configure it in your Slack app and register a matching listener in your Preview Deployment.
 
-When a request is eligible, the proxy routes it in 3 steps:
+### How a rewrite runs
+
+When a request matches a Preview Deployment hostname, the proxy forwards it in 3 steps:
 
 1. Production verifies the Slack signature against `SLACK_SIGNING_SECRET` before it reads Global Config. An invalid signature returns `401`.
 2. Production looks up the route in `slackPreviews` and rewrites the original raw body to `https://<preview_hostname>/api/slack/events`, forwarding the Slack request headers and, when `SLACK_TRUSTED_SOURCES` is `1`, a Trusted Sources OIDC token.
