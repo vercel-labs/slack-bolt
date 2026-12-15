@@ -1,9 +1,9 @@
 ---
 title: Route Slack commands to Preview Deployments
 navTitle: Preview Deployments
-description: Test pull requests in Slack by routing signed slash commands and block actions from Production to Vercel Preview Deployments with Global Config and Trusted Sources.
+description: Route Slack slash commands and block actions from Production to a Vercel Preview Deployment for selected users or workspaces with Next.js Proxy, Vercel Global Config, and Deployment Protection Trusted Sources.
 type: guide
-summary: How Production Next.js Proxy, Vercel Global Config, and Deployment Protection Trusted Sources route Slack commands to Preview Deployments.
+summary: How to route signed Slack slash commands and block_actions from a Production Next.js Proxy to Vercel Preview Deployments by workspace or user, without a separate Slack app per pull request.
 prerequisites:
   - /docs/production
 related:
@@ -11,16 +11,244 @@ related:
   - /docs/receiver
 ---
 
-You can test pull request changes in Slack without creating a Slack app per branch by routing selected users or workspaces from Production to a Vercel Preview Deployment.
+Route Slack slash commands and interactive `block_actions` from Production to a Vercel Preview Deployment for selected users or workspaces, without creating a separate Slack app for each pull request. Slack keeps sending every request to your Production URL, and the Next.js Proxy in `src/proxy.ts` reads routes from [Vercel Global Config](https://vercel.com/docs/global-config) and rewrites matching requests to the Preview Deployment you choose.
 
-## How Production routes requests to previews
+The steps below use the [`examples/nextjs-preview-deployments`](https://github.com/vercel-labs/slack-bolt/tree/main/examples/nextjs-preview-deployments) starter, which ships the `/bolt-preview` slash command for testing routes.
 
-Details on `src/proxy.ts`, `src/routing.ts`, signed form-post routing, and why Events API and OAuth requests stay on Production are documented in the Preview Deployments PR.
+## Prerequisites for preview routing
 
-## Configure Global Config and Trusted Sources
+Preview routing runs on top of a working Production OAuth app. Before you start, set up the following:
 
-Steps for creating the `slackPreviews` Global Config store, enabling Deployment Protection Trusted Sources with OIDC Federation (`SLACK_TRUSTED_SOURCES=1`), and verifying preview hostnames are documented in the Preview Deployments PR.
+- **Production deployment:** A Production deployment of `examples/nextjs-preview-deployments`, or your own app with the same `src/proxy.ts`, `src/routing.ts`, and OAuth routes, installed in Slack from its stable Production domain. Follow [Production](/docs/production) to deploy it.
+- **Global Config store:** A Vercel Global Config store that only trusted operators can write to.
+- **System environment variables:** Keep [system environment variables](https://vercel.com/docs/environment-variables/system-environment-variables) enabled on the Vercel project so every deployment sets `VERCEL_ENV`, `VERCEL_URL`, and `VERCEL_PROJECT_NAME`.
+- **Shared installation storage:** Use the same Slack app credentials, the same Upstash Redis database, and the same `TOKEN_ENCRYPTION_SECRET` in Production and Preview, so a Preview Deployment can read the installation that Production saved during OAuth.
+- **Vercel CLI:** Install the [Vercel CLI](https://vercel.com/docs/cli) to look up Preview Deployment hostnames with `vercel inspect`.
 
-## Verify preview routing in Slack
+<Callout type="warning">
+  Preview Deployments read and write the same encrypted Slack installations as Production. When Slack rotates a bot token, a Preview Deployment saves the new token to the shared Redis database. Only deploy trusted code to Previews, use a dedicated Slack app and Redis database for preview testing, and keep customer installations in a separate Vercel project.
+</Callout>
 
-Steps for testing `/bolt-preview` and **Check again**, opting users out with `"production"`, and handling `503` proxy responses are documented in the Preview Deployments PR.
+## What routes to a Preview and what stays on Production
+
+The Production proxy routes only signed form posts to `POST /api/slack/events` that carry a slash command or a `block_actions` payload. Every other Slack request stays on Production, where `VercelReceiver` handles it directly.
+
+| Slack request | How `src/proxy.ts` identifies it | Destination |
+| --- | --- | --- |
+| Slash command | Signed `application/x-www-form-urlencoded` `POST /api/slack/events` with a `command` field | Routed by the form's `team_id` and `user_id` |
+| Block Kit interaction | Signed form post whose `payload` JSON has `"type": "block_actions"` | Routed by the clicking user's `team.id` and `user.id` |
+| Other interactive payloads | Signed form post whose `payload` has any other `type`, such as `view_submission` | Production |
+| Events API deliveries, including `url_verification` and `app_uninstalled` | JSON body, so `content-type` isn't `application/x-www-form-urlencoded` | Production |
+| Slack SSL check | No `x-slack-signature` header | Production |
+| OAuth install and redirect | `GET /api/slack/install` and `GET /api/slack/oauth-redirect` | Production only |
+
+A button click routes by the person who clicked it, not by the channel or the person who triggered the original message. Two people in the same channel can click the same button and reach different deployments.
+
+### OAuth stays on Production
+
+Slack redirects an OAuth install back to the host that started it, so installs only work on Production. On a Preview Deployment, `GET /api/slack/install` and `GET /api/slack/oauth-redirect` return `404` with the body `Install the app from Production.`, and the homepage hides the **Add to Slack** button.
+
+### Production and the Preview both verify Slack signatures
+
+Production verifies every routable request before it reads Global Config, and the Preview Deployment verifies the same bytes again:
+
+1. `src/proxy.ts` checks `x-slack-signature` and `x-slack-request-timestamp` against `SLACK_SIGNING_SECRET` with Bolt's `isValidSlackRequest`. An invalid signature returns `401` and never reaches Global Config.
+2. The proxy rewrites the request to `https://<preview_hostname>/api/slack/events` with the original raw body. The rewrite forwards only these 5 Slack headers:
+   - `content-type`
+   - `x-slack-signature`
+   - `x-slack-request-timestamp`
+   - `x-slack-retry-num`
+   - `x-slack-retry-reason`
+3. The Preview Deployment's `VercelReceiver` verifies the signature of the raw body again before any listener runs.
+
+The rewrite doesn't forward query strings or any other request headers. When `SLACK_TRUSTED_SOURCES` is `1`, the proxy adds one more header, `x-vercel-trusted-oidc-idp-token`, so the request passes Deployment Protection on the Preview.
+
+### Only Production rewrites requests
+
+The proxy runs its routing logic only when `VERCEL_ENV` is `production`. Preview Deployments and local development handle every request directly, so a request is never rewritten twice and a Preview can't forward to another Preview.
+
+## Route a user or workspace to a Preview Deployment
+
+Follow these steps once per project for the store and Trusted Sources, then repeat the hostname and mapping steps for each Preview Deployment you test.
+
+### Create the `slackPreviews` Global Config store
+
+Global Config holds the routing table that the Production proxy reads on every routable request. Create the store and its connection:
+
+1. Create a [Global Config](https://vercel.com/docs/global-config) store in the Vercel team that owns your project.
+2. Set the store's items to an empty `slackPreviews` map:
+
+   ```json title="Global Config store"
+   {
+     "slackPreviews": {}
+   }
+   ```
+
+3. Set the store's read-only connection string as `GLOBAL_CONFIG` in the **Production** environment only. `@vercel/global-config` reads `process.env.GLOBAL_CONFIG`, and Preview Deployments don't need it.
+4. Restrict write access to the store to trusted operators. Global Config is the allowlist of deployments that can receive signed Slack requests.
+
+`slackPreviews` maps Slack workspace IDs to workspace routes. Each workspace route accepts only the `users` and `default` keys:
+
+| Key | Type | Required | Description |
+| --- | --- | --- | --- |
+| `slackPreviews` | `object` | Yes | Map of Slack workspace IDs, such as `T123`, to workspace routes. Use `{}` to send everyone to Production. |
+| `slackPreviews.<team_id>.users` | `object` | No | Map of Slack user IDs, such as `U123`, to a Preview Deployment hostname or `"production"`. |
+| `slackPreviews.<team_id>.default` | `string` | No | Preview Deployment hostname or `"production"` for every user in the workspace without a `users` entry. |
+
+The proxy resolves each request in this order:
+
+1. If the workspace ID isn't in `slackPreviews`, the request stays on Production.
+2. If the user ID has an entry in `users`, the proxy uses that value.
+3. Otherwise the proxy uses `default`. If neither exists, the request stays on Production.
+4. A value of `"production"` keeps the request on Production. Use it to opt a single user out of a workspace `default`.
+
+### Allow Production to reach protected Previews
+
+When Deployment Protection covers your Preview Deployments, the rewritten request needs a credential from Production. [Trusted Sources](https://vercel.com/docs/deployment-protection/methods-to-bypass-deployment-protection/trusted-sources) lets Production authenticate with OpenID Connect (OIDC) Federation instead of a shared bypass secret.
+
+1. Open your project's **Settings → Deployment Protection → Trusted Sources → Vercel Projects**.
+2. Keep any existing rules that let the project reach itself.
+3. Add a rule that allows the project's **Production** environment to reach its **Preview** environment.
+4. Enable **Secure Backend Access** with OIDC Federation.
+5. Set `SLACK_TRUSTED_SOURCES` to `1` in the **Production** environment and redeploy Production.
+
+With `SLACK_TRUSTED_SOURCES=1`, `src/proxy.ts` calls `getVercelOidcToken()` from `@vercel/oidc` and sends the token in the `x-vercel-trusted-oidc-idp-token` header on every rewrite. Skip this step only if your Preview Deployments have no Deployment Protection.
+
+### Find the Preview Deployment hostname
+
+Each route points at the unique hostname of one Preview Deployment. Create a Preview by pushing a branch to your connected Git repository or by running `vercel`, then inspect it:
+
+```bash
+vercel inspect <deployment-id> --scope <team>
+```
+
+Before you copy the hostname, check these fields in the output:
+
+- **Project:** The deployment belongs to the same project as your Production deployment.
+- **Target:** The target is Preview.
+- **Status:** The status is Ready.
+
+Copy the unique deployment hostname from the deployment URL, without `https://` or a path, for example `my-bot-a1b2c3d4e-my-team.vercel.app`. See [`vercel inspect`](https://vercel.com/docs/cli/inspect) for the full command reference.
+
+The hostname guard in `src/routing.ts` catches typos before Production forwards a signed body or an OIDC token. It uses `VERCEL_PROJECT_NAME` and `VERCEL_URL` and accepts a hostname only when it:
+
+- Starts with `${VERCEL_PROJECT_NAME}-`, followed by a 9-character lowercase alphanumeric deployment hash.
+- Ends with the same team suffix as the Production deployment's `VERCEL_URL`, such as `-my-team.vercel.app`.
+- Differs from the Production deployment's own `VERCEL_URL`, which prevents a rewrite loop.
+
+Branch aliases, such as `my-bot-git-feature-my-team.vercel.app`, fail the guard because `git-` isn't a 9-character hash. [Shortened URLs](https://vercel.com/docs/deployments/generated-urls#truncation) that omit part of the project name fail because they don't start with the full project name. A hostname that fails the guard returns `503` instead of running on Production. The guard checks the hostname format, not deployment ownership, so Global Config write access remains the trust boundary.
+
+### Map users or workspaces in `slackPreviews`
+
+Run `/bolt-preview` in Slack to get your workspace ID and user ID, then update the `slackPreviews` item in Global Config. The examples below show the full store, so if you edit only the `slackPreviews` item, use the object inside it. Replace the sample IDs and hostnames with your own.
+
+To route one user to a Preview Deployment, add the user under `users`:
+
+```json title="Global Config store"
+{
+  "slackPreviews": {
+    "T123": {
+      "users": { "U123": "my-bot-a1b2c3d4e-my-team.vercel.app" }
+    }
+  }
+}
+```
+
+To route a whole workspace, set `default`. In this example, `U123` tests a different Preview Deployment and `U456` opts out and stays on Production:
+
+```json title="Global Config store"
+{
+  "slackPreviews": {
+    "T123": {
+      "default": "my-bot-a1b2c3d4e-my-team.vercel.app",
+      "users": {
+        "U123": "my-bot-f5g6h7i8j-my-team.vercel.app",
+        "U456": "production"
+      }
+    }
+  }
+}
+```
+
+To send everyone back to Production, reset the map:
+
+```json title="Global Config store"
+{
+  "slackPreviews": {}
+}
+```
+
+Deploying to Production doesn't change Global Config. After you merge a change into your production branch, remove your entry from `users` to follow the workspace `default`, or set it to `"production"` if `default` still points at a Preview.
+
+### Verify the route in Slack
+
+Confirm that Slack requests reach the deployment you mapped, and that changes to Global Config apply without re-running the command:
+
+1. Run `/bolt-preview` in a workspace where the app is installed.
+2. Check the ephemeral reply. When your route points at a Preview Deployment, the reply has a **Check again** button and this mrkdwn text, which Slack renders with `preview` in bold:
+
+   ```text
+   *preview* · my-bot-a1b2c3d4e-my-team.vercel.app
+   Workspace ID: `T123`
+   User ID: `U123`
+   Last checked: <local_time>
+   ```
+
+3. Update or remove your entry in `slackPreviews`.
+4. Wait for the Global Config update to propagate, then click **Check again** on the original reply.
+5. Confirm the first line shows the new environment and hostname, such as `*production* · <production_deployment_hostname>`, and that **Last checked** shows a new time.
+
+Another user in the same channel who has no route still sees `production` when they run `/bolt-preview`.
+
+## Preview routing error responses
+
+The Production proxy fails closed. When it can't resolve a route safely, it returns an error instead of running a command that was meant for a Preview Deployment on Production.
+
+| Status | Response body | Returned by | Cause | Fix |
+| --- | --- | --- | --- | --- |
+| `401` | `Invalid Slack signature` | Production `src/proxy.ts` | `x-slack-signature` doesn't match the body, or `SLACK_SIGNING_SECRET` in Production doesn't match the Slack app. | Copy the signing secret from the Slack app's **Basic Information** page into Production and redeploy. |
+| `400` | `Invalid Slack payload` | Production `src/proxy.ts` | The form is missing `team_id` or `user_id`, or a `block_actions` payload is missing `team.id`, `user.id`, or valid JSON. | Install the app in a single workspace. The example supports workspace installations only. |
+| `503` | `Slack is not configured` | Production `src/proxy.ts` | `SLACK_SIGNING_SECRET` isn't set in Production. | Set `SLACK_SIGNING_SECRET` in Production and redeploy. |
+| `503` | `Preview routing unavailable` | Production `src/proxy.ts` | `slackPreviews` is missing from Global Config, the selected route has the wrong shape, the hostname fails the guard, or the Global Config or OIDC token lookup failed. | Check `GLOBAL_CONFIG`, the `slackPreviews` shape, the hostname, and Trusted Sources. Reset to `{"slackPreviews": {}}` to restore Production. |
+| `404` | `Install the app from Production.` | Preview `src/bolt/app.ts` | A `GET` request reached `/api/slack/install` or `/api/slack/oauth-redirect` on a Preview Deployment. | Start the install from the Production domain. |
+
+Only the selected workspace's route is validated, so a malformed entry for one workspace doesn't affect requests from other workspaces.
+
+## Environment variables for Production and Preview
+
+Production and Preview share Slack and Redis credentials. Only Production needs the routing variables.
+
+| Variable | Production | Preview | Read by | Description |
+| --- | --- | --- | --- | --- |
+| `SLACK_SIGNING_SECRET` | Required | Required | `src/proxy.ts`, `VercelReceiver` | Slack app signing secret. Production verifies it before routing, and the Preview verifies it again. |
+| `SLACK_CLIENT_ID` | Required | Required | `src/bolt/app.ts` | Slack app client ID. Also salts the installation encryption key. |
+| `SLACK_CLIENT_SECRET` | Required | Required | `src/bolt/app.ts` | Slack app client secret for OAuth and token rotation. |
+| `SLACK_STATE_SECRET` | Required | Required | `src/bolt/app.ts` | OAuth state secret. Generate with `openssl rand -hex 32`. |
+| `TOKEN_ENCRYPTION_SECRET` | Required | Required, same value | `src/lib/installation-store.ts` | Encrypts stored installations. Generate with `openssl rand -hex 32`. Changing it makes existing installations unreadable. |
+| `UPSTASH_REDIS_REST_URL` | Required | Required, same database | `src/lib/installation-store.ts` | Upstash Redis REST URL for the shared installation store. |
+| `UPSTASH_REDIS_REST_TOKEN` | Required | Required, same database | `src/lib/installation-store.ts` | Read/write Upstash Redis REST token. |
+| `GLOBAL_CONFIG` | Required | Not used | `@vercel/global-config` | Read-only connection string for the store that holds `slackPreviews`. |
+| `SLACK_TRUSTED_SOURCES` | `1` for protected Previews | Not used | `src/proxy.ts` | Adds the `x-vercel-trusted-oidc-idp-token` header to each rewrite. |
+| `VERCEL_ENV` | System | System | `src/proxy.ts`, `src/bolt/app.ts`, `src/app/page.tsx` | Enables routing only in `production`. Disables OAuth `GET` routes and **Add to Slack** in `preview`. |
+| `VERCEL_URL` | System | System | `src/routing.ts`, `src/bolt/app.ts` | Unique deployment hostname. Supplies the team suffix and loop check, and appears in the `/bolt-preview` reply. |
+| `VERCEL_PROJECT_NAME` | System | System | `src/routing.ts` | Project name prefix that every Preview hostname must start with. |
+
+## Next steps
+
+<Cards>
+  <Card
+    title="Production"
+    description="Deploy the OAuth app that preview routing runs on, with Deployment Protection and function limits."
+    href="/docs/production"
+  />
+  <Card
+    title="Receiver Reference"
+    description="See how VercelReceiver verifies Slack signatures and handles POST and GET requests."
+    href="/docs/receiver"
+  />
+  <Card
+    title="Preview deployments example"
+    description="Deploy examples/nextjs-preview-deployments with src/proxy.ts, src/routing.ts, and /bolt-preview."
+    href="https://github.com/vercel-labs/slack-bolt/tree/main/examples/nextjs-preview-deployments"
+  />
+</Cards>
