@@ -6,7 +6,7 @@ import { config } from "@/lib/geistdocs/config";
 import { absoluteUrl } from "@/lib/geistdocs/site-url";
 import { source } from "@/lib/geistdocs/source";
 
-// biome-ignore lint/suspicious/useAwait: Next.js requires cached functions to be async.
+// Next.js requires cached functions to be async.
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   "use cache";
   cacheLife("max");

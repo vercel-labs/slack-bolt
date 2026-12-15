@@ -10,7 +10,7 @@ import { source } from "@/lib/geistdocs/source";
 const sitePath = getPublicPath("/", config.basePath);
 const siteUrl = absoluteUrl(sitePath);
 
-// biome-ignore lint/suspicious/useAwait: Next.js requires cached functions to be async.
+// Next.js requires cached functions to be async.
 const getFeed = async (lang: string) => {
   "use cache";
   cacheLife("max");
@@ -49,7 +49,7 @@ const getFeed = async (lang: string) => {
 
 export const GET = async (
   _req: NextRequest,
-  { params }: RouteContext<"/[lang]/rss.xml">
+  { params }: RouteContext<"/[lang]/rss.xml">,
 ) => {
   const { lang } = await params;
   const rss = await getFeed(lang);

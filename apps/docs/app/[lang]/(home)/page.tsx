@@ -35,20 +35,18 @@ export const generateMetadata = async ({
   return {
     title,
     description,
-    alternates: {
-      ...(config.siteUrl
-        ? {
-            canonical: getLocalizedPath(lang, "/"),
-            ...(agentConfig && agentConfig.enabled !== false
-              ? {
-                  types: {
-                    "text/markdown": getLocalizedPath(lang, "/agents.md"),
-                  },
-                }
-              : {}),
-          }
-        : {}),
-    },
+    alternates: config.siteUrl
+      ? {
+          canonical: getLocalizedPath(lang, "/"),
+          ...(agentConfig && agentConfig.enabled !== false
+            ? {
+                types: {
+                  "text/markdown": getLocalizedPath(lang, "/agents.md"),
+                },
+              }
+            : {}),
+        }
+      : {},
     openGraph: {
       title,
       description,

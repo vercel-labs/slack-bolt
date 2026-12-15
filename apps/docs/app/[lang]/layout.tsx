@@ -1,10 +1,10 @@
 import "../global.css";
 import { geistFontClasses } from "@vercel/geistdocs/core";
-import { cn } from "@vercel/geistdocs/utils";
-import "@/lib/geistdocs/site-url-warning";
 import { Footer } from "@vercel/geistdocs/footer";
+import "@/lib/geistdocs/site-url-warning";
 import { GeistdocsThemeScript } from "@vercel/geistdocs/layout";
 import { Navbar } from "@vercel/geistdocs/navbar";
+import { cn } from "@vercel/geistdocs/utils";
 import type { Metadata } from "next";
 import { GeistdocsProvider } from "@/components/geistdocs/provider";
 import { config } from "@/lib/geistdocs/config";
@@ -26,7 +26,7 @@ const Layout = async ({ children }: LayoutProps<"/[lang]">) => {
     <html
       className={cn(
         geistFontClasses,
-        "tailwind tailwind-preflight antialiased"
+        "tailwind tailwind-preflight antialiased",
       )}
       lang={lang}
       suppressHydrationWarning

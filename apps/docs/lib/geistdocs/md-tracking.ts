@@ -47,7 +47,7 @@ export async function trackMdRequest({
       console.error(
         "MD tracking failed:",
         response.status,
-        await response.text()
+        await response.text(),
       );
     }
   } catch (error) {

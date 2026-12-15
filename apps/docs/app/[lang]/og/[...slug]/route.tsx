@@ -5,7 +5,7 @@ import { getPageImage, source } from "@/lib/geistdocs/source";
 
 export const GET = async (
   _request: NextRequest,
-  { params }: RouteContext<"/[lang]/og/[...slug]">
+  { params }: RouteContext<"/[lang]/og/[...slug]">,
 ) => {
   const { slug, lang } = await params;
   const page = source.getPage(slug.slice(0, -1), lang);
@@ -16,7 +16,7 @@ export const GET = async (
 
   return createOpenGraphImage(
     page.data.title ?? config.title,
-    page.data.description
+    page.data.description,
   );
 };
 

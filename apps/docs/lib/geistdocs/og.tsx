@@ -5,19 +5,19 @@ import { ImageResponse } from "next/og";
 import { renderToReadableStream } from "react-dom/server.edge";
 
 const regularFont = readFile(
-  join(process.cwd(), "lib/geistdocs/geist-sans-regular.ttf")
+  join(process.cwd(), "lib/geistdocs/geist-sans-regular.ttf"),
 );
 const monoFont = readFile(
-  join(process.cwd(), "lib/geistdocs/geist-mono-regular.ttf")
+  join(process.cwd(), "lib/geistdocs/geist-mono-regular.ttf"),
 );
 
 export const createOpenGraphImage = async (
   title: string,
-  subheading?: string
+  subheading?: string,
 ) => {
   // Satori cannot resolve the memoized base component used by Geist icons.
   const logo = await new Response(
-    await renderToReadableStream(<LogoIconVercelSvg size={60} />)
+    await renderToReadableStream(<LogoIconVercelSvg size={60} />),
   ).text();
 
   return new ImageResponse(
@@ -32,7 +32,7 @@ export const createOpenGraphImage = async (
       }}
     >
       <div style={{ display: "flex", left: 64, position: "absolute", top: 56 }}>
-        {/** biome-ignore lint/performance/noImgElement: Required for Satori. */}
+        {/* oxlint-disable-next-line nextjs/no-img-element -- Satori renders plain img elements. */}
         <img
           alt="Vercel"
           height={60}
@@ -90,6 +90,6 @@ export const createOpenGraphImage = async (
         { name: "Geist", data: await regularFont, weight: 400 },
         { name: "Geist Mono", data: await monoFont, weight: 400 },
       ],
-    }
+    },
   );
 };

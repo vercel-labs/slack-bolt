@@ -30,8 +30,7 @@ export const ReplyTimeline = () => (
           <div className="relative flex justify-between font-mono tabular-nums text-gray-900">
             <span>0s</span>
             <span className="absolute left-[30%] -translate-x-[1ch]">
-              3s{" "}
-              <span className="font-sans">· Reply deadline</span>
+              3s <span className="font-sans">· Reply deadline</span>
             </span>
             <span>10s</span>
           </div>

@@ -7,7 +7,7 @@ export const getLocalizedPath = (lang: string | undefined, path: string) => {
   const localizedPath = localizeHref(
     path,
     lang ?? defaultLanguage,
-    defaultLanguage
+    defaultLanguage,
   );
 
   return getPublicPath(localizedPath, config.basePath);

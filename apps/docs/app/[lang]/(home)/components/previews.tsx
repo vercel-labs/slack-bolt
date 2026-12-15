@@ -97,7 +97,9 @@ function Window({
         <span
           className={cn(
             "rounded-full px-2 py-0.5 font-medium text-[11px]",
-            active ? "bg-blue-700 text-white" : "bg-gray-alpha-200 text-gray-900",
+            active
+              ? "bg-blue-700 text-white"
+              : "bg-gray-alpha-200 text-gray-900",
           )}
         >
           {label}
