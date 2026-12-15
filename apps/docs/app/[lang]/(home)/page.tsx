@@ -65,7 +65,7 @@ const capabilities = [
     id: "local",
     title: "Local Slack CLI workflow",
     description:
-      "Start Next.js through .slack/hooks.json with slack run while ngrok and allowedDevOrigins forward HTTPS requests from Slack.",
+      "Run Next.js with slack run. An HTTPS tunnel forwards Slack requests to your local server.",
   },
   {
     id: "preview",
