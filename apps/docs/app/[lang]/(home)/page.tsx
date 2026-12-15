@@ -138,6 +138,22 @@ const COMMAND_INSTALL = "pnpm add @slack/bolt @vercel/slack-bolt";
 const COMMAND_STARTER =
   "slack create my-slack-app -t vercel-labs/slack-bolt --subdir examples/nextjs";
 
+const FrameworkSnippet = async ({
+  code,
+  title,
+}: {
+  code: string;
+  title: string;
+}) => {
+  "use cache";
+
+  return (
+    <CodeBlock className="my-0" language="typescript" title={title}>
+      {code}
+    </CodeBlock>
+  );
+};
+
 const HomePage = async () => {
   return (
     <div className="mx-auto w-full max-w-[1448px] px-4 sm:px-6">
@@ -200,13 +216,10 @@ const HomePage = async () => {
             </CodeBlockTabsList>
             {FRAMEWORKS.map((framework) => (
               <CodeBlockTab key={framework.value} value={framework.value}>
-                <CodeBlock
-                  className="my-0"
-                  language="typescript"
+                <FrameworkSnippet
+                  code={framework.code}
                   title={framework.title}
-                >
-                  {framework.code}
-                </CodeBlock>
+                />
               </CodeBlockTab>
             ))}
           </CodeBlockTabs>
