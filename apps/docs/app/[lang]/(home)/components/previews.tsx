@@ -3,145 +3,206 @@ import { cn } from "@/lib/utils";
 
 export const Previews = () => (
   <div
-    aria-label="You and a teammate click Check again in Slack. Your preview handles your click. Production handles your teammate’s."
+    aria-label="Example: you and a teammate ask the same Slack app who is on call, in the same channel. Production answers your teammate with the current one-line reply. Your preview answers you with your branch’s new reply, which adds the shift details and a button to page the person on call."
     role="img"
-    className="overflow-hidden rounded-2xl border border-white/10 bg-[#050505] p-4 sm:p-8"
-    style={{
-      backgroundImage:
-        "radial-gradient(circle, rgba(255,255,255,0.14) 1px, transparent 1px)",
-      backgroundSize: "18px 18px",
-    }}
+    className="overflow-hidden rounded-2xl border border-gray-alpha-400 bg-gray-100 bg-[radial-gradient(circle,var(--dot)_1px,transparent_1px)] bg-[size:18px_18px] p-4 text-[13px] text-gray-1000 [--dot:var(--ds-gray-alpha-500)] sm:p-8 dark:bg-background-200 dark:[--dot:var(--ds-gray-alpha-400)]"
   >
     <div className="w-[94%] sm:w-[84%]">
-      <DeploymentWindow />
+      <Window label="Production">
+        <Message
+          avatar={<Avatar className="bg-[#b4532a] text-white">M</Avatar>}
+          name="Maya Chen"
+          time="11:04 AM"
+        >
+          <Question />
+        </Message>
+        <Message app avatar={<AppAvatar />} name="On-Call" time="11:04 AM">
+          <Answer />
+        </Message>
+      </Window>
     </div>
     <div className="relative -mt-8 ml-auto w-[94%] sm:w-[84%]">
-      <DeploymentWindow preview />
+      <Window active branch="add-page-button" label="Preview">
+        <Message
+          avatar={<Avatar className="bg-[#2a7d6b] text-white">Y</Avatar>}
+          name="You"
+          time="11:05 AM"
+        >
+          <Question />
+        </Message>
+        <Message app avatar={<AppAvatar />} name="On-Call" time="11:05 AM">
+          <Answer />
+          <p className="mt-0.5 text-gray-900 text-xs">
+            Until Mon 9:00 AM · Next up: Priya Shah
+          </p>
+          <div className="mt-2.5 flex flex-wrap gap-2 font-medium">
+            <span className="rounded border border-[#007a5a] bg-[#007a5a] px-3 py-1 text-white">
+              Page Sam
+            </span>
+            <span className="rounded border border-gray-alpha-600 px-3 py-1 dark:border-white/30">
+              View schedule
+            </span>
+          </div>
+        </Message>
+      </Window>
     </div>
   </div>
 );
 
-function DeploymentWindow({ preview = false }: { preview?: boolean }) {
-  const environment = preview ? "preview" : "production";
-  const hash = preview ? "a1b2c3d4e" : "p0r0o0d0a";
-
+function Question() {
   return (
-    <Window active={preview}>
-      <div className="flex items-center gap-2 text-[13px]">
-        <ChannelName />
-        <Pill active={preview}>{preview ? "Preview" : "Production"}</Pill>
-      </div>
-      <p className="mt-3 text-[13px]">
-        <span className="font-medium">{preview ? "You" : "Your teammate"}</span>{" "}
-        <span className="text-white/70">clicked “Check again”</span>
-      </p>
-      <BotMessage time="11:05 AM">
-        <div className="flex flex-wrap items-center justify-between gap-3 text-[13px] text-white/85">
-          <div className="min-w-0 [overflow-wrap:anywhere]">
-            <p>
-              <strong>{environment}</strong> · my-bot-{hash}-my-team.vercel.app
-            </p>
-            <p>Workspace ID: T123</p>
-            <p>User ID: {preview ? "U123" : "U456"}</p>
-            <p>Last checked: 11:05:12 AM</p>
-          </div>
-          <span className="rounded border border-white/30 px-3 py-1 font-medium">
-            Check again
-          </span>
-        </div>
-      </BotMessage>
-    </Window>
+    <p>
+      <span className="rounded-sm bg-blue-300 px-0.5 text-blue-900">
+        @On-Call
+      </span>{" "}
+      who’s on call for payments?
+    </p>
+  );
+}
+
+function Answer() {
+  return (
+    <p>
+      <strong className="font-semibold">Sam Rivera</strong> is on call for
+      Payments.
+    </p>
   );
 }
 
 function Window({
   active = false,
+  branch,
   children,
+  label,
 }: {
   active?: boolean;
+  branch?: string;
   children: ReactNode;
+  label: string;
 }) {
   return (
     <div
       className={cn(
-        "rounded-xl border bg-[#141414] px-4 py-3.5 text-white sm:px-5 sm:py-4",
+        "rounded-xl border bg-background-100 px-4 py-3.5 sm:px-5 sm:py-4 dark:bg-gray-100",
         active
-          ? "border-[#2f6bff] shadow-[0_0_0_1px_rgba(47,107,255,0.4),0_18px_50px_rgba(0,0,0,0.45)]"
-          : "border-white/10 pb-12 sm:pb-12",
+          ? "border-blue-700 shadow-[0_18px_50px_rgba(0,0,0,0.12)] ring-1 ring-blue-700/40 dark:shadow-[0_18px_50px_rgba(0,0,0,0.45)]"
+          : "border-gray-alpha-400 pb-12 sm:pb-12",
       )}
     >
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <span className="font-medium">
+          <span className="mr-1 text-gray-700">#</span>
+          payments
+        </span>
+        <span
+          className={cn(
+            "rounded-full px-2 py-0.5 font-medium text-[11px]",
+            active ? "bg-blue-700 text-white" : "bg-gray-alpha-200 text-gray-900",
+          )}
+        >
+          {label}
+        </span>
+        {branch ? (
+          <span
+            className="flex items-center gap-1 font-mono text-[11px] text-gray-900"
+            translate="no"
+          >
+            <BranchIcon />
+            {branch}
+          </span>
+        ) : null}
+      </div>
       {children}
     </div>
   );
 }
 
-function ChannelName() {
-  return (
-    <span className="font-medium">
-      <span className="mr-1 text-white/45">#</span>
-      launch
-    </span>
-  );
-}
-
-function Pill({
-  active = false,
+function Message({
+  app = false,
+  avatar,
   children,
+  name,
+  time,
 }: {
-  active?: boolean;
+  app?: boolean;
+  avatar: ReactNode;
   children: ReactNode;
+  name: string;
+  time: string;
 }) {
   return (
-    <span
-      className={cn(
-        "rounded-full px-2 py-0.5 font-medium text-[11px]",
-        active ? "bg-[#2f6bff] text-white" : "bg-white/10 text-white/80",
-      )}
-    >
-      {children}
-    </span>
-  );
-}
-
-function BotMessage({ children, time }: { children: ReactNode; time: string }) {
-  return (
-    <div className="mt-3 flex gap-2">
-      <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-md bg-[#f4f4f4] text-[#111]">
-        <BotIcon />
-      </span>
+    <div className="mt-3 flex gap-2.5">
+      {avatar}
       <div className="min-w-0 flex-1">
-        <p className="flex flex-wrap items-center gap-1.5 text-[13px]">
-          <span className="font-medium">Bolt Previews</span>
-          <span className="rounded bg-white/10 px-1 text-[10px] text-white/70">
-            APP
-          </span>
-          <span className="text-white/65 text-xs">{time}</span>
+        <p className="flex flex-wrap items-center gap-1.5">
+          <span className="font-medium">{name}</span>
+          {app ? (
+            <span className="rounded bg-gray-alpha-200 px-1 text-[10px] text-gray-900">
+              APP
+            </span>
+          ) : null}
+          <span className="text-gray-900 text-xs">{time}</span>
         </p>
-        <div className="mt-1.5">{children}</div>
+        <div className="mt-0.5">{children}</div>
       </div>
     </div>
   );
 }
 
-function BotIcon() {
+function Avatar({
+  children,
+  className,
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <span
+      className={cn(
+        "mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-md font-medium text-xs",
+        className,
+      )}
+    >
+      {children}
+    </span>
+  );
+}
+
+function AppAvatar() {
+  return (
+    <Avatar className="bg-gray-1000 text-background-100">
+      <svg
+        aria-hidden="true"
+        className="size-4"
+        fill="none"
+        stroke="currentColor"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeWidth="1.3"
+        viewBox="0 0 16 16"
+      >
+        <path d="M8 2a4 4 0 0 0-4 4v2.6L2.75 11h10.5L12 8.6V6a4 4 0 0 0-4-4Z" />
+        <path d="M6.5 13.25a1.6 1.6 0 0 0 3 0" />
+      </svg>
+    </Avatar>
+  );
+}
+
+function BranchIcon() {
   return (
     <svg
       aria-hidden="true"
-      className="size-3.5"
+      className="size-3"
       fill="none"
+      stroke="currentColor"
+      strokeLinecap="round"
+      strokeWidth="1.3"
       viewBox="0 0 16 16"
     >
-      <path
-        d="M8 2.5 13 5.2v5.6L8 13.5 3 10.8V5.2L8 2.5Z"
-        stroke="currentColor"
-        strokeLinejoin="round"
-        strokeWidth="1.3"
-      />
-      <path
-        d="M8 8V13.5M8 8 3 5.2M8 8l5-2.8"
-        stroke="currentColor"
-        strokeWidth="1.3"
-      />
+      <circle cx="4.5" cy="3.5" r="1.75" />
+      <circle cx="4.5" cy="12.5" r="1.75" />
+      <circle cx="11.5" cy="5.5" r="1.75" />
+      <path d="M4.5 5.25v5.5M11.5 7.25c0 2.5-7 1.5-7 3.5" />
     </svg>
   );
 }
