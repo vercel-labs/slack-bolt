@@ -8,6 +8,7 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "next typegen && tsc --noEmit",
+    "test": "node --test src/routing.test.mjs",
     "lint": "oxlint src && oxfmt --check src",
     "lint:fix": "oxlint --fix src && oxfmt src"
   },

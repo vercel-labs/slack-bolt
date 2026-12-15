@@ -1,29 +1,71 @@
-type SlackActor = { teamId: string; userId: string };
+import { parse } from "node:querystring";
 
-// Read only verified payloads. A button routes by the person who clicked it,
-// not by the channel or the person who created the original message.
-export function slackActor(body: string): SlackActor | undefined {
-  const form = new URLSearchParams(body);
-  const payload = form.get("payload");
-  if (payload !== null) {
-    const action = JSON.parse(payload);
-    if (action?.type !== "block_actions") return;
-    return actor(action.team?.id, action.user?.id);
+export const slackFormType = "application/x-www-form-urlencoded";
+
+type SlackActor = { teamId: string; userId?: string };
+
+// Inspect only verified bodies. Use the installation workspace, never the
+// user's home workspace, and use the workspace default when there's no actor.
+export function slackActor(
+  body: string,
+  contentType: string,
+): SlackActor | undefined {
+  if (contentType === slackFormType) {
+    // Match Bolt's form decoder, including its handling of repeated fields.
+    const form = parse(body);
+    if (form.ssl_check === "1") return;
+    if (form.payload !== undefined) {
+      const payload = jsonObject(form.payload);
+      if (payload.is_enterprise_install === true) return;
+      const view =
+        payload.type === "view_submission" || payload.type === "view_closed"
+          ? field(payload.view, "app_installed_team_id")
+          : undefined;
+      return actor(
+        view ?? field(payload.team, "id"),
+        field(payload.user, "id"),
+      );
+    }
+    if (id(form.command) && form.is_enterprise_install !== "true") {
+      return actor(form.team_id, form.user_id);
+    }
+    return;
   }
-  if (form.has("command"))
-    return actor(form.get("team_id"), form.get("user_id"));
+
+  const payload = jsonObject(body);
+  if (payload.type === "app_rate_limited") return actor(payload.team_id);
+  if (payload.type !== "event_callback") return;
+  const event = payload.event;
+  if (!isMap(event) || !id(event.type)) throw new Error("Missing Slack event");
+  // Keep installation lifecycle handling on Production.
+  if (event.type === "app_uninstalled" || event.type === "tokens_revoked")
+    return;
+  const authorization: unknown = Array.isArray(payload.authorizations)
+    ? payload.authorizations[0]
+    : undefined;
+  if (field(authorization, "is_enterprise_install") === true) return;
+  // Match Bolt's workspace selection for workspace installs in Slack Connect.
+  return actor(field(authorization, "team_id") ?? payload.team_id, event.user);
 }
 
-function actor(teamId: unknown, userId: unknown): SlackActor {
-  if (
-    typeof teamId !== "string" ||
-    !teamId ||
-    typeof userId !== "string" ||
-    !userId
-  ) {
-    throw new Error("Missing Slack workspace or user");
-  }
-  return { teamId, userId };
+function jsonObject(text: unknown): Record<string, unknown> {
+  if (typeof text !== "string") throw new Error("Expected one Slack payload");
+  const value: unknown = JSON.parse(text);
+  if (!isMap(value)) throw new Error("Expected a Slack payload object");
+  return value;
+}
+
+function field(value: unknown, key: string): unknown {
+  return isMap(value) ? value[key] : undefined;
+}
+
+function id(value: unknown): value is string {
+  return typeof value === "string" && value.length > 0;
+}
+
+function actor(teamId: unknown, userId?: unknown): SlackActor | undefined {
+  if (!id(teamId)) return;
+  return id(userId) ? { teamId, userId } : { teamId };
 }
 
 function isMap(value: unknown): value is Record<string, unknown> {
@@ -45,7 +87,8 @@ export function previewUrl(routes: unknown, { teamId, userId }: SlackActor) {
   if (!isMap(users)) throw new Error("Invalid user mapping");
 
   // A user can opt out of a workspace preview with an explicit "production".
-  const host = Object.hasOwn(users, userId) ? users[userId] : workspace.default;
+  const host =
+    userId && Object.hasOwn(users, userId) ? users[userId] : workspace.default;
   if (host === undefined || host === "production") return;
 
   // Global Config is the operator-managed allowlist. Guard against typos

@@ -2,7 +2,7 @@
 
 [![Deploy to Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fvercel-labs%2Fslack-bolt%2Ftree%2Fmain%2Fexamples%2Fnextjs-preview-deployments&env=SLACK_SIGNING_SECRET,SLACK_CLIENT_ID,SLACK_CLIENT_SECRET,SLACK_STATE_SECRET,TOKEN_ENCRYPTION_SECRET,UPSTASH_REDIS_REST_URL,UPSTASH_REDIS_REST_TOKEN&envDescription=Use%20your%20Slack%20app%20credentials%2C%20two%20generated%20secrets%20and%20Upstash%20Redis%20settings.&envLink=https%3A%2F%2Fgithub.com%2Fvercel-labs%2Fslack-bolt%2Ftree%2Fmain%2Fexamples%2Fnextjs-preview-deployments%23configure-slack-and-redis)
 
-Install one Slack app in multiple workspaces. Use [Next.js Proxy](./src/proxy.ts) and [Vercel Global Config](https://vercel.com/docs/global-config) to route commands and button clicks to a preview by workspace or user. Switch deployments without changing Slack’s URLs or reinstalling the app.
+Install one Slack app in multiple workspaces. Use [Next.js Proxy](./src/proxy.ts) and [Vercel Global Config](https://vercel.com/docs/global-config) to route Events API callbacks, interactions, and slash commands to a preview by workspace or user. Switch deployments without changing Slack’s URLs or reinstalling the app.
 
 This example uses `@vercel/slack-bolt@2.0.0-rc.1`, a prerelease of v2.
 
@@ -77,7 +77,22 @@ Keep your tunnel URLs in the local manifest. Edit a copy for Production.
 2. Paste the JSON into Slack’s **App Manifest** and save it. Confirm Slack verifies the events URL. Check **OAuth & Permissions** before installing: this example enables token rotation, which Slack doesn’t let you disable later.
 3. Open the same HTTPS origin in your browser. Click **Add to Slack** and approve access. For other workspaces, complete Slack’s **Manage Distribution** requirements and activate distribution.
 
-Start the install on the callback host so Bolt can verify the state cookie. Previews don’t accept OAuth installs or redirects. Slack sends Events API requests to Production, where `app_uninstalled` removes that workspace’s installation. Only signed slash commands and Block Kit actions can route to Preview. [Bolt](./src/bolt/app.ts) verifies the request again on the selected deployment.
+Start the install on the callback host so Bolt can verify the state cookie. Previews don’t accept OAuth installs or redirects.
+
+### What routes to Preview
+
+Production receives Slack’s HTTP requests, verifies signed deliveries before looking up a route, and forwards the original body and Slack signature to the selected deployment. [Bolt](./src/bolt/app.ts) verifies the request again there.
+
+| Delivery | Route key |
+| --- | --- |
+| [Events API callbacks](https://docs.slack.dev/apis/events-api), including messages, reactions, and app mentions | The workspace Bolt authorizes for, and `event.user` when it is a user ID string. The router doesn’t substitute the installer, the author of a reacted-to message, or a nested user field for the actor. |
+| [Interactions](https://docs.slack.dev/reference/interaction-payloads), including Block Kit actions, shortcuts, modal submissions and closes, and external select options | Installation workspace and acting user. If you use an Options Load URL, point it at the same Production `/api/slack/events` endpoint. |
+| Slash commands | `team_id` and `user_id` from the command. |
+| Events and interactions with a workspace but no user, and `app_rate_limited` notices | Workspace `default` only. |
+
+URL verification, the Slack SSL check, `app_uninstalled`, and `tokens_revoked` stay on Production. The example’s `app_uninstalled` listener deletes the workspace installation. Requests without a workspace route also stay on Production; this example supports workspace installs, not org-wide installs.
+
+The example acknowledges `app_rate_limited` on the selected deployment without passing it to an event listener. Routing doesn’t add Slack scopes, event subscriptions, or Bolt listeners. The sample manifest only subscribes to `app_uninstalled`. To test another event or interaction, configure it in your Slack app and register a matching listener in your preview.
 
 If you installed your local test app manually, link it with `slack app link --environment local`. Review later manifest changes with `slack manifest diff` before running `slack manifest sync`.
 
@@ -107,7 +122,7 @@ Click **Check again** on the original message after the update propagates. Confi
 
 ### Preview for a workspace
 
-Set `default` to send everyone in `T123` to the preview. Omit `users` if nobody needs an exception. Here, `U123` tests a different preview and `U456` stays on Production.
+Set `default` to send routable deliveries in `T123` to the preview, including those without a user. Omit `users` if nobody needs an exception. Here, `U123` tests a different preview and `U456` stays on Production.
 
 ```json
 {
@@ -123,7 +138,7 @@ Set `default` to send everyone in `T123` to the preview. Omit `users` if nobody 
 }
 ```
 
-A missing store item, malformed selected route or failed lookup returns `503` instead of silently running the command on Production.
+A missing store item, malformed selected route or failed lookup returns `503` instead of silently handling the delivery on Production.
 
 ### Return to Production
 

@@ -29,7 +29,7 @@ Each example includes HTTP setup instructions, a `create-next-app` command and a
 
 - [Single workspace](./examples/nextjs): Run a Slack app with a bot token and signing secret
 - [Multiple workspaces with OAuth](./examples/nextjs-oauth): Store an installation for each workspace in Redis
-- [OAuth with preview deployments](./examples/nextjs-preview-deployments): Install in Production, then route `/bolt-preview` and button clicks to trusted previews
+- [OAuth with preview deployments](./examples/nextjs-preview-deployments): Install in Production, then route Slack events, interactions, and slash commands to trusted previews
 
 ## Develop against the local receiver
 

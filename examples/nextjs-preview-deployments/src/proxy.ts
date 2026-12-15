@@ -2,7 +2,7 @@ import { isValidSlackRequest } from "@slack/bolt";
 import { get } from "@vercel/global-config";
 import { getVercelOidcToken } from "@vercel/oidc";
 import { NextResponse } from "next/server";
-import { previewUrl, slackActor } from "./routing";
+import { previewUrl, slackActor, slackFormType } from "./routing";
 
 export const config = { matcher: "/api/slack/events" };
 
@@ -12,12 +12,16 @@ export async function proxy(request: Request) {
     return NextResponse.next();
   }
 
-  // Only signed form posts (slash commands and buttons) can route to Preview.
-  // Bolt verifies everything else itself, including Slack's unsigned SSL check.
-  const routable =
-    request.headers.has("x-slack-signature") &&
-    request.headers.get("content-type") === "application/x-www-form-urlencoded";
-  if (!routable) return NextResponse.next();
+  // Bolt verifies requests that stay local, including Slack's SSL check.
+  const contentType = request.headers.get("content-type");
+  if (
+    !request.headers.has("x-slack-signature") ||
+    !contentType ||
+    (contentType !== slackFormType &&
+      contentType.split(";", 1)[0].trim().toLowerCase() !== "application/json")
+  ) {
+    return NextResponse.next();
+  }
 
   const signingSecret = process.env.SLACK_SIGNING_SECRET;
   if (!signingSecret)
@@ -40,7 +44,7 @@ export async function proxy(request: Request) {
 
   let actor;
   try {
-    actor = slackActor(body);
+    actor = slackActor(body, contentType);
   } catch {
     return new Response("Invalid Slack payload", { status: 400 });
   }
@@ -70,7 +74,7 @@ export async function proxy(request: Request) {
     }
     return NextResponse.rewrite(url, { request: { headers } });
   } catch {
-    // Don't run an intended preview command in production on a config error.
+    // Don't run a delivery intended for Preview in Production on a config error.
     return new Response("Preview routing unavailable", { status: 503 });
   }
 }
