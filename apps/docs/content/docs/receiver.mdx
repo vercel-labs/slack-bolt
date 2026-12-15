@@ -46,9 +46,9 @@ new VercelReceiver(options?: VercelReceiverOptions)
 
 | Parameter | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- |
-| `signingSecret` | `string` | No | `process.env.SLACK_SIGNING_SECRET`, or `""` when unset | Slack signing secret Bolt uses to verify request signatures. |
+| `signingSecret` | `string` | Conditional | `process.env.SLACK_SIGNING_SECRET`, or `""` | Slack signing secret Bolt uses to verify signatures. |
 
-`VercelReceiver` reads only `SLACK_SIGNING_SECRET` from the environment. Pass every other value explicitly, for example `clientId: process.env.SLACK_CLIENT_ID`.
+Set `SLACK_SIGNING_SECRET` in the environment or pass `signingSecret` before constructing `VercelReceiver`. With default signature verification enabled, Bolt rejects requests when neither is set. `VercelReceiver` reads only `SLACK_SIGNING_SECRET` from the environment. Pass every other value explicitly, for example `clientId: process.env.SLACK_CLIENT_ID`.
 
 Every other option, including its default, comes from the `HTTPReceiver` in your installed `@slack/bolt` version. `@vercel/slack-bolt` supports `@slack/bolt` `^4.7.3` and `^5.0.0`, and timers, body limits, and default error handlers can differ between them. Read Slack's [Bolt for JavaScript documentation](https://docs.slack.dev/tools/bolt-js/) for the options your version supports.
 
@@ -180,7 +180,7 @@ Pass the original request to the handler. Middleware or route code that calls `r
 
 ## Responses VercelReceiver returns itself
 
-`VercelReceiver` produces these results before Bolt handles the request.
+`VercelReceiver` produces these results directly (the `TypeError` happens before Bolt reads the body, and the `404` follows Bolt's unmatched routing attempt).
 
 | Condition | Result |
 | --- | --- |
