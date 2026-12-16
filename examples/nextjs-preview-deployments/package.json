@@ -13,7 +13,7 @@
     "lint:fix": "oxlint --fix src && oxfmt src"
   },
   "dependencies": {
-    "@slack/bolt": "^5.2.0",
+    "@slack/bolt": "^5.2.1",
     "@upstash/redis": "^1.41.1",
     "@vercel/global-config": "^1.5.1",
     "@vercel/oidc": "^6.0.0",

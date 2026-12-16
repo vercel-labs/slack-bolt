@@ -65,7 +65,7 @@ export const GET = receiver.GET;
 
 If either route returns `404`, check OAuth credentials and exact paths, including trailing slashes. Bolt defaults to `/slack/install` and `/slack/oauth_redirect`. If you set `redirectUri`, Bolt also requires an explicit `installerOptions.redirectUriPath` matching that URL’s path.
 
-If your `beforeRedirection` hook throws, [Bolt can leave the install request open](https://github.com/slackapi/bolt-js/issues/3213). Catch errors inside the hook, end the response and return `false`.
+Starting in [Bolt 5.2.1](https://github.com/slackapi/bolt-js/releases/tag/v5.2.1), `HTTPReceiver` ends the install response if `beforeRedirection` throws. It returns `500` unless it’s already sent headers. On older versions, catch errors inside the hook, end the response and return `false` to avoid leaving the request open.
 
 Use the same HTTPS host for both routes. Preserve cookies and the callback query string. Let the installer authorize requests without adding `token` or `authorize` to `App`.
 
@@ -104,7 +104,7 @@ The [Next.js preview deployments example](../../examples/nextjs-preview-deployme
 | `await receiver.start()` | Use `receiver.fetch` as the handler. `start()` now starts an HTTP server. |
 | `receiver.stop()` | Remove it, `app.start()` and `app.stop()` from Vercel Functions. Vercel manages the server. |
 | `ackTimeoutMs` | Rename it to `unhandledRequestTimeoutMillis`. This changes the timer, not the [timeout response](#customize-the-acknowledgment-timeout-response). |
-| `customPropertiesExtractor(request, body)` | The only argument is a buffered Node.js request. Use `request.headers["x-request-id"]` and `request.rawBody`. Keep the extractor synchronous and catch errors inside it to avoid [unhandled rejections in Bolt](https://github.com/slackapi/bolt-js/issues/3212). |
+| `customPropertiesExtractor(request, body)` | The only argument is a buffered Node.js request. Use `request.headers["x-request-id"]` and `request.rawBody`. Keep the extractor synchronous. [Bolt 5.2.1](https://github.com/slackapi/bolt-js/releases/tag/v5.2.1) and later pass thrown errors to `processEventErrorHandler`. On older versions, catch errors inside the extractor to avoid unhandled rejections. |
 | `beforeProcess` | Read `body` in `app.use()` after authorization, then call `await next()`. Bolt acknowledges ordinary Events API requests before middleware runs. To forward or respond earlier, verify Slack’s signature in your route or [proxy](../../examples/nextjs-preview-deployments/src/proxy.ts) first. Forward the original signed body unchanged. |
 | `receiver.getLogger()` | Pass your own `logger`, keep a reference and set its level directly. |
 | `receiver.handleError()` | Catch route errors locally. Use an async `processEventErrorHandler` for `app.processEvent()` rejections. If `!response.headersSent`, end the Node.js response and return `true` when handled. |
