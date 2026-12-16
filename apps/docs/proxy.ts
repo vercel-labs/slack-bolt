@@ -5,14 +5,15 @@ import { trackMdRequest } from "@/lib/geistdocs/md-tracking";
 const proxy = createProxy({
   config: geistdocsConfig,
   trackMarkdownRequest: trackMdRequest,
+  // Disabled until https://vercel.com/oss/slack-bolt is live (it currently 404s).
   // Let Geistdocs serve Markdown at the root before redirecting browsers.
-  after: ({ request }) => {
-    if (request.nextUrl.pathname !== "/") return null;
-
-    const landingPage = new URL("https://vercel.com/oss/slack-bolt");
-    landingPage.search = request.nextUrl.search;
-    return Response.redirect(landingPage, 307);
-  },
+  // after: ({ request }) => {
+  //   if (request.nextUrl.pathname !== "/") return null;
+  //
+  //   const landingPage = new URL("https://vercel.com/oss/slack-bolt");
+  //   landingPage.search = request.nextUrl.search;
+  //   return Response.redirect(landingPage, 307);
+  // },
   additionalMarkdownRoutes: [
     {
       from: "/changelog/page/*path",
