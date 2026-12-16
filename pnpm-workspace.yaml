@@ -18,3 +18,7 @@ allowBuilds:
 # Remove once this release is older than pnpm's minimum release age.
 minimumReleaseAgeExclude:
   - "@vercel/geistdocs@3.1.14"
+  - "@slack/bolt@5.2.1"
+  - "@slack/oauth@4.0.2"
+  - "@slack/types@3.5.0"
+  - "@slack/web-api@8.9.0"

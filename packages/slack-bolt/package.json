@@ -58,7 +58,7 @@
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "0.18.5",
-    "@slack/bolt": "5.2.0",
+    "@slack/bolt": "5.2.1",
     "@types/node": "catalog:",
     "@vitest/coverage-v8": "5.1.2",
     "oxfmt": "catalog:",
