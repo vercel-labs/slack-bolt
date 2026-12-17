@@ -9,7 +9,7 @@ overrides:
   "zod@>=4.0.0 <4.6.6": "^4.6.7"
 catalog:
   "@types/node": 26.6.12
-  oxfmt: 0.82.0
+  oxfmt: 0.83.0
   oxlint: 1.97.0
   typescript: 7.0.2
 allowBuilds:
