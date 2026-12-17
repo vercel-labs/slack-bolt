@@ -54,7 +54,7 @@
     "@slack/bolt": "^4.7.3 || ^5.0.0"
   },
   "dependencies": {
-    "@vercel/functions": "^3.12.3"
+    "@vercel/functions": "^4.0.1"
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "0.18.5",
