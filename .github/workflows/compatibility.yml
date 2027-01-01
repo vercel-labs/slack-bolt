@@ -113,7 +113,7 @@ jobs:
         env:
           BOLT: ${{ matrix.bolt }}
         run: |
-          npm install --ignore-scripts --strict-peer-deps ./receiver.tgz "$BOLT" typescript@7.0.2 @types/node@22
+          npm install --ignore-scripts --strict-peer-deps ./receiver.tgz "$BOLT" typescript@7.1.2 @types/node@22
           npm ls @slack/bolt @vercel/slack-bolt undici
       - name: Compile and run both ESM and CommonJS
         run: |
