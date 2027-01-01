@@ -1,5 +1,11 @@
 # @vercel/slack-bolt
 
+## 2.0.2
+
+### Patch Changes
+
+- efb429c: Update `@vercel/functions` to `^4.0.8`.
+
 ## 2.0.1
 
 ### Patch Changes
