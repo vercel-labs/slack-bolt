@@ -22,7 +22,7 @@
     "@streamdown/code": "^1.1.1",
     "@vercel/agent-readability": "^0.7.0",
     "@vercel/analytics": "^2.0.1",
-    "@vercel/geistdocs": "3.1.14",
+    "@vercel/geistdocs": "4.2.3",
     "@vercel/speed-insights": "^2.1.1",
     "ai": "^6.0.347",
     "clsx": "^2.1.1",
