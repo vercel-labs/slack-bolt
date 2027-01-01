@@ -54,19 +54,19 @@
     "@slack/bolt": "^4.7.3 || ^5.0.0"
   },
   "dependencies": {
-    "@vercel/functions": "^4.0.1"
+    "@vercel/functions": "^4.0.8"
   },
   "devDependencies": {
-    "@arethetypeswrong/cli": "0.18.5",
+    "@arethetypeswrong/cli": "0.18.6",
     "@slack/bolt": "5.2.1",
     "@types/node": "catalog:",
     "@vitest/coverage-v8": "5.1.2",
     "oxfmt": "catalog:",
     "oxlint": "catalog:",
-    "srvx": "1.0.10",
-    "tsdown": "0.23.10",
+    "srvx": "1.0.11",
+    "tsdown": "0.23.13",
     "typescript": "catalog:",
-    "vite": "8.4.2",
+    "vite": "8.4.6",
     "vitest": "5.1.2"
   },
   "publishConfig": {

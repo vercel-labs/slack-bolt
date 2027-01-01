@@ -16,7 +16,7 @@
     "@slack/bolt": "^5.2.1",
     "@upstash/redis": "^1.41.1",
     "@vercel/global-config": "^1.5.1",
-    "@vercel/oidc": "^6.0.0",
+    "@vercel/oidc": "^6.0.8",
     "@vercel/slack-bolt": "latest",
     "next": "16.5.1",
     "react": "19.3.1",
@@ -27,8 +27,8 @@
     "@types/node": "26.6.12",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
-    "oxfmt": "0.83.0",
-    "oxlint": "1.97.0",
-    "typescript": "7.0.2"
+    "oxfmt": "0.85.0",
+    "oxlint": "1.100.0",
+    "typescript": "7.1.2"
   }
 }
